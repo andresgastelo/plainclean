@@ -145,3 +145,15 @@ not a replacement for Windows Security. No telemetry, never auto-uploads
 samples. ClamAV and its databases are GPLv2 (Cisco Talos); this code is MIT,
 never links ClamAV, and runs the bundled/system copy only as a separate
 process (see THIRD_PARTY_NOTICES.md).
+
+## Pre-installed bloatware (1-click)
+GUI button **Pre-installed bloatware**: detects OEM/trial/adware Appx
+packages + installed programs against `bloatware_db.json` (51 curated
+entries: HP/Dell/Lenovo/ASUS/Acer, Candy Crush-class games, stubs,
+trials). Known bloat is tickable; ambiguous items (security trials,
+OEM support tools) are report-only; system-critical apps (Store,
+Defender, runtimes, drivers) are never listed. Erase requires
+confirmation + a restore point first; Appx removal is per-user,
+desktop programs only via quiet/msiexec uninstallers. The database
+auto-updates on open when stale (>7 days) from this repo's raw file,
+host-allowlisted and Ed25519-signed once the manifest key is embedded.

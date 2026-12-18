@@ -853,8 +853,79 @@ def run_gui():
         threading.Thread(target=work, daemon=True).start()
     tk.Button(av_frame, text="Repair / reinstall",
               command=do_repair).pack(side="left", padx=4)
+    def show_bloatware():
+        # 1-click bloatware: detect -> tick known -> confirm + restore
+        # point -> uninstall. Ambiguous = report-only (disabled tick).
+        win = tk.Toplevel(root); win.title("Pre-installed bloatware")
+        win.geometry("680x560")
+        tk.Label(win, wraplength=640, justify="left", text=
+            "Detected OEM / trial / adware apps. Tick known bloatware to "
+            "uninstall it. Ambiguous items (security trials, OEM support "
+            "tools) are report-only - uninstall those manually if you "
+            "are sure. System-critical apps are never listed.").pack(padx=10, pady=8)
+        frame = tk.Frame(win); frame.pack(fill="both", expand=True, padx=10)
+        status_b = tk.Label(win, text="Scanning installed apps…")
+        status_b.pack(pady=4)
+        vars_b, items_b = {}, []
+        def work():
+            try:
+                import bloatware
+                bloatware.update_db()  # stale-check, signed when key set
+                found = bloatware.detect()
+            except Exception as e:
+                root.after(0, status_b.config, {"text": f"Scan failed: {e}"}); return
+            def fill():
+                items_b.extend(found)
+                if not found:
+                    status_b.config(text="No known pre-installed bloatware found.")
+                for it in found:
+                    row = tk.Frame(frame); row.pack(fill="x", pady=2)
+                    v = tk.BooleanVar(value=it.tickable)
+                    vars_b[id(it)] = v
+                    cb = tk.Checkbutton(row, variable=v)
+                    if it.report_only: cb.config(state="disabled")
+                    cb.pack(side="left")
+                    tag = it.category + ("" if it.tickable else " — report only")
+                    tk.Label(row, anchor="w", text=f"{it.display}  [{tag}]  ({it.source})").pack(side="left")
+                if found:
+                    status_b.config(text=f"{sum(i.tickable for i in found)} tickable, "
+                        f"{sum(i.report_only for i in found)} report-only.")
+            root.after(0, fill)
+        threading.Thread(target=work, daemon=True).start()
+        def do_erase():
+            ticked = [i for i in items_b if i.tickable and vars_b[id(i)].get()]
+            if not ticked:
+                messagebox.showinfo("Bloatware", "Nothing ticked."); return
+            names = "\n".join("• " + i.display for i in ticked)
+            if not messagebox.askyesno("Uninstall bloatware?",
+                    f"Uninstall {len(ticked)} app(s)?\n\n{names}\n\n"
+                    "A restore point will be created first."):
+                return
+            def run():
+                import bloatware
+                ok, _msg = ensure_restore_point("before", log_file_path(),
+                                                required=True)
+                if not ok:
+                    root.after(0, lambda: messagebox.showwarning(
+                        "Bloatware", "Restore point failed - nothing uninstalled."))
+                    return
+                removed, skipped = bloatware.erase(ticked)
+                msg = f"Uninstalled: {len(removed)}" + (
+                    "\n" + "\n".join(removed) if removed else "")
+                if skipped:
+                    msg += "\nSkipped:\n" + "\n".join(f"{n}: {r}" for n, r in skipped)
+                root.after(0, lambda: messagebox.showinfo("Bloatware", msg))
+            threading.Thread(target=run, daemon=True).start()
+        btns = tk.Frame(win); btns.pack(pady=8)
+        tk.Button(btns, text="🗑 Erase ticked bloatware", command=do_erase,
+                  font=("Segoe UI", 11, "bold")).pack(side="left", padx=6)
+        tk.Button(btns, text="Close", command=win.destroy).pack(side="left", padx=6)
+    tk.Button(av_frame, text="Pre-installed bloatware",
+              command=show_bloatware).pack(side="left", padx=4)
     refresh_status_panel()
     av_update()  # update-on-open via FreshClam if DB stale (>24h), fail-closed
+    threading.Thread(target=lambda: __import__('bloatware').update_db(),
+                     daemon=True).start()  # bloatware DB if stale (>7d)
     progress = ttk.Progressbar(root, mode="determinate", maximum=100)
     progress.pack(fill="x", padx=14, pady=2)
     status = tk.Label(root, text="Ready to scan. Press Scan — nothing will be deleted.")

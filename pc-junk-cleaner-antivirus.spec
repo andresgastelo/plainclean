@@ -80,7 +80,7 @@ else:
 
 # Our own notices travel with the exe (About dialog shows the same
 # GPL source offer in-app; these files are the on-disk copy).
-for doc in ("LICENSE", "THIRD_PARTY_NOTICES.md", "INSTALL.md"):
+for doc in ("LICENSE", "THIRD_PARTY_NOTICES.md", "INSTALL.md", "bloatware_db.json", "TRUST.md"):
     if (ROOT / doc).is_file():
         datas.append((str(ROOT / doc), "."))
 
