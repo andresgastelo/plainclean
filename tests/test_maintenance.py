@@ -10,6 +10,7 @@ import hashlib
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from datetime import datetime
 from pathlib import Path
 
@@ -215,7 +216,11 @@ class TestActionGates(unittest.TestCase):
                         restore_point=lambda: (True, "ok"),
                         runner=runner)
             args.update(kw)
-            outcome = m.run_selected(["repair_fix"], **args)
+            if label == "admin unknown":
+                with mock.patch.object(m, "is_elevated", return_value=None):
+                    outcome = m.run_selected(["repair_fix"], **args)
+            else:
+                outcome = m.run_selected(["repair_fix"], **args)
             self.assertEqual(outcome.results[0].status,
                              m.CANT_CHECK, label)
             self.assertEqual(runner.calls, [], label)
@@ -424,7 +429,7 @@ class TestCustomScripts(unittest.TestCase):
             self.assertEqual(result.status, m.GOOD)
             self.assertEqual(order, ["restore", "run"])
             self.assertEqual(runner.calls[0][-2:], ["-File",
-                                                    str(script)])
+                                                    str(script.resolve())])
 
 
 class TestGuiWiring(unittest.TestCase):
