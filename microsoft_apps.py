@@ -728,7 +728,7 @@ def undo_file_path(environ=None, home=None):
         base = Path(home or Path.home()) / "AppData" / "Local"
     else:
         base = Path(home or Path.home()) / ".local" / "share"
-    folder = base / "Magic-Eraser"
+    folder = base / "PlainClean"
     legacy = base / "PC-Junk-Cleaner-Antivirus"  # pre-rename folder
     if not folder.exists() and legacy.exists():
         folder = legacy

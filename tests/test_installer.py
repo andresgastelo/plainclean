@@ -4,7 +4,7 @@ from urllib.parse import urlparse
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 ROOT = Path(__file__).resolve().parent.parent
-ISS = (ROOT / "installer" / "Magic-Eraser.iss").read_text()
+ISS = (ROOT / "installer" / "PlainClean.iss").read_text()
 PS1 = (ROOT / "installer" / "install.ps1").read_text()
 NOTICES = (ROOT / "THIRD_PARTY_NOTICES.md").read_text()
 INSTALL = (ROOT / "INSTALL.md").read_text()
@@ -45,7 +45,7 @@ class TestOfficialDomainOnly(unittest.TestCase):
 class TestInnoScript(unittest.TestCase):
     def test_installs_app_exe_from_dist(self):
         self.assertIn(r"..\dist\{#MyAppExeName}", ISS)
-        self.assertIn("Magic-Eraser.exe", ISS)
+        self.assertIn("PlainClean.exe", ISS)
         self.assertIn("LicenseFile=..\\LICENSE", ISS)
         self.assertIn("InfoBeforeFile=..\\THIRD_PARTY_NOTICES.md", ISS)
 

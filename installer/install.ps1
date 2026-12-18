@@ -1,9 +1,9 @@
 <#
 .SYNOPSIS
-    Fallback installer for Magic Eraser for PC (no Inno Setup needed).
+    Fallback installer for PlainClean (no Inno Setup needed).
 
 .DESCRIPTION
-    Copies Magic-Eraser.exe (plus LICENSE,
+    Copies PlainClean.exe (plus LICENSE,
     THIRD_PARTY_NOTICES.md and INSTALL.md) into the install directory,
     detects an existing ClamAV for Windows install, and - only with
     explicit consent - downloads and runs the OFFICIAL ClamAV installer
@@ -35,11 +35,11 @@
         can record/compare it; Authenticode remains the hard gate.
 
 .PARAMETER AppExe
-    Path to the built app. Default: ..\dist\Magic-Eraser.exe
-    relative to this script, then .\Magic-Eraser.exe.
+    Path to the built app. Default: ..\dist\PlainClean.exe
+    relative to this script, then .\PlainClean.exe.
 
 .PARAMETER InstallDir
-    Default: %ProgramFiles%\Magic Eraser for PC (needs admin),
+    Default: %ProgramFiles%\PlainClean (needs admin),
     falling back guidance is printed if not elevated.
 
 .PARAMETER Silent
@@ -60,7 +60,7 @@
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
     [string]$AppExe,
-    [string]$InstallDir = (Join-Path $env:ProgramFiles 'Magic Eraser for PC'),
+    [string]$InstallDir = (Join-Path $env:ProgramFiles 'PlainClean'),
     [switch]$InstallClamAV,
     [switch]$SkipClamAV,
     [switch]$Silent,
@@ -164,26 +164,26 @@ function Install-OfficialClamAV {
 $repoRoot = Split-Path -Parent $PSScriptRoot
 if (-not $AppExe) {
     foreach ($candidate in @(
-            (Join-Path $repoRoot 'dist\Magic-Eraser.exe'),
-            (Join-Path $PSScriptRoot 'Magic-Eraser.exe'),
-            (Join-Path (Get-Location) 'Magic-Eraser.exe'))) {
+            (Join-Path $repoRoot 'dist\PlainClean.exe'),
+            (Join-Path $PSScriptRoot 'PlainClean.exe'),
+            (Join-Path (Get-Location) 'PlainClean.exe'))) {
         if (Test-Path $candidate) { $AppExe = $candidate; break }
     }
 }
 if (-not $AppExe -or -not (Test-Path $AppExe)) {
-    throw 'Magic-Eraser.exe not found. Build it first ' +
+    throw 'PlainClean.exe not found. Build it first ' +
           '(see INSTALL.md) or pass -AppExe <path>.'
 }
 
 # ---- install the app ------------------------------------------------------
-if ($PSCmdlet.ShouldProcess($InstallDir, 'Install Magic Eraser for PC')) {
+if ($PSCmdlet.ShouldProcess($InstallDir, 'Install PlainClean')) {
     New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
     Copy-Item -LiteralPath $AppExe -Destination $InstallDir -Force
     foreach ($doc in 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'INSTALL.md') {
         $src = Join-Path $repoRoot $doc
         if (Test-Path $src) { Copy-Item -LiteralPath $src -Destination $InstallDir -Force }
     }
-    Write-Host "Installed Magic Eraser for PC to $InstallDir"
+    Write-Host "Installed PlainClean to $InstallDir"
 }
 
 # ---- ClamAV: detect, then download only with explicit consent -----------

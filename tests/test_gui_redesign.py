@@ -1,6 +1,6 @@
-"""Magic Eraser for PC rename + simple GUI redesign (headless).
+"""PlainClean rename + simple GUI redesign (headless).
 
-Covers: new name/exe/repo constants, P&G disclaimer everywhere it must
+Covers: new name/exe/repo constants, independent-project note
 appear, one-big-primary-button state machine, plain-language labels
 (no jargon in the main view), exactly two Clean/Protect sections (bloatware inside Clean),
 accessible contrast, collapsed advanced details, and that every
@@ -24,55 +24,54 @@ GUI_SRC = (ROOT / "junk_cleaner.py").read_text()
 
 class TestRename(unittest.TestCase):
     def test_name_exe_and_repo(self):
-        self.assertEqual(jc.APP_NAME, "Magic Eraser for PC")
-        self.assertEqual(antivirus.APP_NAME, "Magic Eraser for PC")
-        self.assertEqual(updater.ASSET_NAME, "Magic-Eraser.exe")
+        self.assertEqual(jc.APP_NAME, "PlainClean")
+        self.assertEqual(antivirus.APP_NAME, "PlainClean")
+        self.assertEqual(updater.ASSET_NAME, "PlainClean.exe")
         self.assertEqual(updater.GITHUB_OWNER, "andresgastelo")
-        self.assertEqual(updater.GITHUB_REPO, "magic-eraser-pc")
+        self.assertEqual(updater.GITHUB_REPO, "plainclean")
         self.assertEqual(
             bloatware.DB_URL,
             "https://raw.githubusercontent.com/andresgastelo/"
-            "magic-eraser-pc/main/bloatware_db.json")
-        self.assertTrue((ROOT / "magic-eraser.spec").is_file())
-        self.assertTrue((ROOT / "installer" / "Magic-Eraser.iss").is_file())
-        spec = (ROOT / "magic-eraser.spec").read_text()
-        self.assertIn('name="Magic-Eraser"', spec)
+            "plainclean/main/bloatware_db.json")
+        self.assertTrue((ROOT / "plainclean.spec").is_file())
+        self.assertTrue((ROOT / "installer" / "PlainClean.iss").is_file())
+        spec = (ROOT / "plainclean.spec").read_text()
+        self.assertIn('name="PlainClean"', spec)
         workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text()
-        self.assertIn("Magic-Eraser.exe", workflow)
-        self.assertIn("magic-eraser.spec", workflow)
+        self.assertIn("PlainClean.exe", workflow)
+        self.assertIn("plainclean.spec", workflow)
 
     def test_no_old_brand_in_user_facing_files(self):
         # FINDINGS.md / TEAM_PROMPTS.md are dated historical records and
         # intentionally keep the old name; legacy data-folder constants
         # in antivirus.py / bloatware.py are migration fallbacks.
         for name in ("README.md", "INSTALL.md", "THIRD_PARTY_NOTICES.md",
-                     "gui.py", "updater.py", "magic-eraser.spec",
-                     "installer/Magic-Eraser.iss", "installer/install.ps1",
+                     "gui.py", "updater.py", "plainclean.spec",
+                     "installer/PlainClean.iss", "installer/install.ps1",
                      ".github/workflows/release.yml"):
             text = (ROOT / name).read_text()
             self.assertNotIn("PC Junk Cleaner", text, name)
             self.assertNotIn("PC-Junk-Cleaner", text, name)
             self.assertNotIn("pc-junk-cleaner", text, name)
 
-    def test_pg_disclaimer_everywhere(self):
+    def test_independent_note_everywhere(self):
         for text in (jc.TRADEMARK_DISCLAIMER, antivirus.TRADEMARK_DISCLAIMER,
                      antivirus.about_text(), trust.onboarding_text(),
                      (ROOT / "README.md").read_text(),
                      (ROOT / "INSTALL.md").read_text(),
                      (ROOT / "THIRD_PARTY_NOTICES.md").read_text()):
-            self.assertIn("Procter & Gamble", text)
-            self.assertIn("not affiliated", text.lower())
-            self.assertIn("not a P&G product", text)
+            self.assertIn("independent open-source", text.lower())
+            self.assertNotIn("Procter", text)
 
     def test_legacy_data_folder_not_orphaned(self):
         with tempfile.TemporaryDirectory() as td:
             base = Path(td)
             # Fresh install: new folder name.
             self.assertEqual(antivirus._app_data_dir(base),
-                             base / "Magic-Eraser")
+                             base / "PlainClean")
             self.assertEqual(
                 antivirus.extracted_clamav_dir({"LOCALAPPDATA": td}),
-                base / "Magic-Eraser" / "vendor" / "clamav")
+                base / "PlainClean" / "vendor" / "clamav")
             # Pre-rename install: legacy folder keeps being used, so
             # quarantine/DB are not orphaned by the rename.
             (base / "PC-Junk-Cleaner-Antivirus").mkdir()

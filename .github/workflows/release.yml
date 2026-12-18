@@ -33,9 +33,9 @@ jobs:
         run: |
           python -m pip install --upgrade pip pyinstaller
           $env:ALLOW_NO_CLAMAV = "1"  # CI has no vendor/clamav; release exe must be built with vendor present or labelled cleaner-only
-          pyinstaller magic-eraser.spec
-          $env:ONEDIR = "1"; pyinstaller magic-eraser.spec  # one-folder build (fewer FP heuristics)
-          Compress-Archive dist\Magic-Eraser\* dist\Magic-Eraser-onedir.zip
+          pyinstaller plainclean.spec
+          $env:ONEDIR = "1"; pyinstaller plainclean.spec  # one-folder build (fewer FP heuristics)
+          Compress-Archive dist\PlainClean\* dist\PlainClean-onedir.zip
 
       - name: Upload unsigned artifact (for SignPath)
         if: vars.SIGNPATH_PROJECT_SLUG != ''
@@ -43,7 +43,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: unsigned-exe
-          path: dist/Magic-Eraser.exe
+          path: dist/PlainClean.exe
 
       - name: Sign free via SignPath Foundation (OSS, if approved)
         if: vars.SIGNPATH_PROJECT_SLUG != ''
@@ -62,23 +62,23 @@ jobs:
         if: vars.SIGNPATH_PROJECT_SLUG != ''
         shell: pwsh
         run: |
-          Copy-Item dist-signed\Magic-Eraser.exe dist\Magic-Eraser.exe -Force
-          $sig = Get-AuthenticodeSignature dist\Magic-Eraser.exe
+          Copy-Item dist-signed\PlainClean.exe dist\PlainClean.exe -Force
+          $sig = Get-AuthenticodeSignature dist\PlainClean.exe
           $sig | Format-List Status, SignerCertificate
           if ($sig.Status -ne 'Valid') { throw "Signature not Valid: $($sig.Status)" }
 
       - name: SHA256 checksums
         shell: pwsh
         run: |
-          $hash = (Get-FileHash dist\Magic-Eraser.exe -Algorithm SHA256).Hash.ToLower()
-          "$hash  Magic-Eraser.exe" | Out-File -Encoding ascii dist\SHA256SUMS.txt
+          $hash = (Get-FileHash dist\PlainClean.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  PlainClean.exe" | Out-File -Encoding ascii dist\SHA256SUMS.txt
           Get-Content dist\SHA256SUMS.txt
 
       - name: Update manifest (unsigned until offline Ed25519 signing)
         shell: pwsh
         run: |
-          $f = Get-Item dist\Magic-Eraser.exe
-          $m = [ordered]@{ version = $env:GITHUB_REF_NAME.TrimStart('v'); asset = 'Magic-Eraser.exe';
+          $f = Get-Item dist\PlainClean.exe
+          $m = [ordered]@{ version = $env:GITHUB_REF_NAME.TrimStart('v'); asset = 'PlainClean.exe';
             sha256 = (Get-FileHash $f -Algorithm SHA256).Hash.ToLower(); size = $f.Length;
             released = (Get-Date -AsUTC -Format 'yyyy-MM-dd') }
           $m | ConvertTo-Json | Out-File -Encoding ascii dist\manifest.json
@@ -87,8 +87,8 @@ jobs:
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: |
-            dist/Magic-Eraser.exe
-            dist/Magic-Eraser-onedir.zip
+            dist/PlainClean.exe
+            dist/PlainClean-onedir.zip
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -101,6 +101,6 @@ jobs:
             "UNSIGNED personal open-source build (no paid certificate; see SIGNING.md). SmartScreen may warn: More info > Run anyway only if SHA256SUMS.txt matches and you trust the source. Verify checksum + build attestation."
           }
           gh release create $env:GITHUB_REF_NAME `
-            dist\Magic-Eraser.exe dist\Magic-Eraser-onedir.zip dist\SHA256SUMS.txt dist\manifest.json `
-            --title "Magic Eraser for PC $env:GITHUB_REF_NAME" `
+            dist\PlainClean.exe dist\PlainClean-onedir.zip dist\SHA256SUMS.txt dist\manifest.json `
+            --title "PlainClean $env:GITHUB_REF_NAME" `
             --notes $notes

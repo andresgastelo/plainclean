@@ -5,7 +5,7 @@ Safety model:
 - Scan/report is the default. Nothing is deleted without --apply.
 - --apply asks for per-category confirmation (type the category key).
 - Never touches Documents, Desktop, or Pictures (hard deny-list).
-- Every deletion is logged to magic-eraser.log next to this script.
+- Every deletion is logged to plainclean.log next to this script.
 - Symlinks/junctions are never followed.
 """
 import argparse
@@ -379,7 +379,7 @@ def create_restore_point(description=None, runner=None, platform=None):
     if platform != "win32":
         return False, ("Restore points are a Windows feature; "
                        "this is not Windows, so none was created.")
-    description = description or time.strftime("Magic Eraser for PC %Y-%m-%d %H:%M:%S")
+    description = description or time.strftime("PlainClean %Y-%m-%d %H:%M:%S")
     safe = description.replace("'", "''")  # PowerShell single-quote escape
     cmd = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
            "-Command",
@@ -457,7 +457,7 @@ def run_cli(args):
     if args.only:
         cats = [c for c in cats if c.key in args.only]
     if not args.json:
-        print("Magic Eraser for PC")
+        print("PlainClean")
         print("Preview mode: no files will be deleted." if not args.apply
               else "Nothing is deleted until you confirm a category.")
         print()
@@ -583,7 +583,7 @@ def empty_recycle_bin():
 def log_file_path():
     base = Path(sys.executable).parent if getattr(sys, "frozen", False) \
         else Path(__file__).parent
-    return base / "magic-eraser.log"
+    return base / "plainclean.log"
 
 def erase_ticked(cats, ticked, log_path, home=None, progress=None,
                  empty_bin=empty_recycle_bin, restore_before=False,
@@ -645,14 +645,10 @@ def erase_ticked(cats, ticked, log_path, home=None, progress=None,
 # Clean (junk + bloatware) and Protect (viruses + hardening).
 # Technical/report-only detail lives under "advanced details", collapsed
 # by default. Safety confirmations are unchanged.
-APP_NAME = "Magic Eraser for PC"
+APP_NAME = "PlainClean"
 APP_TAGLINE = ("Clean up junk, check for viruses, and remove unwanted "
                "apps. You choose - nothing happens without your OK.")
-TRADEMARK_DISCLAIMER = (
-    "Independent open-source project. Not affiliated with, sponsored "
-    "by, or endorsed by The Procter & Gamble Company (P&G). MAGIC "
-    "ERASER and MR. CLEAN are trademarks of P&G; this is not a P&G "
-    "product.")
+TRADEMARK_DISCLAIMER = "Independent open-source project."
 GUI_SECTIONS = (
     ("Clean", "Free up space: junk files, unwanted pre-installed apps, "
               "turning off Copilot/OneDrive, and a PC check-up "
@@ -1471,7 +1467,7 @@ def run_gui():
                 def dl():
                     import updater
                     from pathlib import Path as _P
-                    dest = _P.home() / "Downloads" / "magic-eraser-update"
+                    dest = _P.home() / "Downloads" / "plainclean-update"
                     path, report = updater.download_and_verify_report(info, dest)
                     def done():
                         if path is None:
@@ -1721,7 +1717,7 @@ def run_gui():
                 "Run these checks?",
                 f"Run {len(ticked)} ticked item(s)?\n\n{names}\n\n"
                 "Checks are read-only and backups only add files "
-                "to your Documents\\Magic-Eraser-Reports folder. "
+                "to your Documents\\PlainClean-Reports folder. "
                 "Nothing is downloaded, installed, or deleted."
                 + extra):
             return
@@ -1789,7 +1785,7 @@ def run_gui():
         "first and change nothing; repair and optimize are separate "
         "boxes that need administrator rights, your confirmation, "
         "and a safety restore point. Backups and the wrap-up report "
-        "go to Documents\\Magic-Eraser-Reports.",
+        "go to Documents\\PlainClean-Reports.",
         "Run ticked check-up items")
     def build_custom_scripts_frame(parent):
         # Opt-in, off by default: the user's own scripts, shown with

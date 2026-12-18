@@ -1,8 +1,9 @@
-# Magic Eraser for PC
+# PlainClean
 
-> Magic Eraser for PC is an independent open-source project. It is not affiliated with, sponsored by, or endorsed by The Procter & Gamble Company (P&G). MAGIC ERASER and MR. CLEAN are trademarks of P&G; this software is not a P&G product.
+> Independent open-source project.
 
-Magic Eraser for PC helps you review temporary files on this PC. It starts in
+
+PlainClean helps you review temporary files on this PC. It starts in
 preview mode and shows files it may be able to remove. Nothing is deleted
 unless you choose a category and confirm its removal.
 
@@ -20,7 +21,7 @@ started, and what is planned next under **Unreleased**.
 - **Dry-run by default.** Scanning never deletes.
 - Deleting requires `--apply` **and** typing each category's key to confirm.
 - **Never touches** Documents, Desktop, Pictures, Music, or Videos.
-- Symlinks/junctions are never followed. Every deletion is logged to `magic-eraser.log`.
+- Symlinks/junctions are never followed. Every deletion is logged to `plainclean.log`.
 - Skipped and reported, never forced: locked/in-use files, OneDrive/cloud
   placeholders, files changed since the preview, uncertain items, and
   locations outside the current user's folders (multi-user PCs).
@@ -37,7 +38,7 @@ Recycle Bin size.
 
 ## Run on Percy's PC
 ```powershell
-cd $HOME\Downloads\magic-eraser-pc   # wherever the folder lands
+cd $HOME\Downloads\plainclean   # wherever the folder lands
 python junk_cleaner.py               # scan + report (safe)
 python junk_cleaner.py --verbose     # + 10 largest files per category
 python junk_cleaner.py --gui         # graphical version
@@ -57,14 +58,14 @@ python junk_cleaner.py --apply --restore-point after        # only after
 python junk_cleaner.py --apply --restore-point none         # none
 python junk_cleaner.py --apply --require-restore-point      # abort if it fails, never ask
 ```
-It runs PowerShell `Checkpoint-Computer -Description 'Magic Eraser for PC
+It runs PowerShell `Checkpoint-Computer -Description 'PlainClean
 <timestamp>' -RestorePointType MODIFY_SETTINGS`. That needs **administrator
 rights** and **System Protection turned on** for the system drive
 (Settings > System > About > System protection; or admin PowerShell
 `Enable-ComputerRestore -Drive "C:\"`). If creation fails, the app warns and
 asks whether to continue without one — it never silently proceeds, and
 "Keep them"/No stops the cleanup with nothing deleted. Every attempt is
-logged to `magic-eraser.log`.
+logged to `plainclean.log`.
 
 **24-hour frequency limit:** Windows normally creates at most one restore
 point per 24 hours, so `Checkpoint-Computer` can fail/skip if a point was
@@ -82,7 +83,7 @@ Scan logic verified on Linux with fake directory trees: age filters, pattern
 filters, protected-folder deny-list, exact-confirmation gate, deletion logging.
 
 ## Checkbox app (.exe)
-Double-click `Magic-Eraser.exe` (or `python gui.py`). There is one big
+Double-click `PlainClean.exe` (or `python gui.py`). There is one big
 button: **Scan my PC** first, then **Clean now** once you have ticked what
 to remove (safe choices are pre-ticked; Old Downloads and Recycle Bin
 never are). Exactly two plain-language sections — **Clean** (junk files
@@ -121,8 +122,8 @@ skipped items with reasons, and a deletion log next to the .exe.
 Build the .exe on Windows:
 ```powershell
 pip install pyinstaller
-pyinstaller --onefile --windowed --name Magic-Eraser gui.py
-# result: dist\Magic-Eraser.exe
+pyinstaller --onefile --windowed --name PlainClean gui.py
+# result: dist\PlainClean.exe
 ```
 
 ## Antivirus edition (open source, MIT)
@@ -135,10 +136,10 @@ PE/entropy heuristics, double-extension/autorun-location checks, and quarantine
 Database updates use the **official FreshClam client** (integrated
 2026-12-17 after database.clamav.net returned HTTP 403 to direct downloads).
 **Single-file all-in-one exe (primary):** `pyinstaller
-magic-eraser.spec` builds one exe bundling an unmodified
+plainclean.spec` builds one exe bundling an unmodified
 official ClamAV under `vendor/clamav` — no installer steps for users.
 First open extracts it to
-`%LOCALAPPDATA%\Magic-Eraser\vendor\clamav` and
+`%LOCALAPPDATA%\PlainClean\vendor\clamav` and
 auto-downloads the database via bundled FreshClam; see `INSTALL.md`,
 `vendor/README.md`, and the in-app About / licenses dialog (GPLv2
 notices + source offer). Installer in `installer/` is secondary.
@@ -148,7 +149,7 @@ then system install paths (`C:\Program Files\ClamAV`, portable
 `C:\ClamAV`, registry ConfDir/DataDir), then PATH — and, if the database is
 stale (>24h, throttled to one attempt per 4h), runs FreshClam once with a
 per-user `freshclam.conf` and database directory under
-`%LOCALAPPDATA%\Magic-Eraser\` (official mirror
+`%LOCALAPPDATA%\PlainClean\` (official mirror
 database.clamav.net only, `TestDatabases yes`, so the engine verifies
 signatures). First download is ~200 MB. The GUI shows database
 age/version/signature count. If no bundled or system ClamAV exists, the app
@@ -194,7 +195,7 @@ partly off / turned off / Can't check), and apply only after a confirmation
 listing the warnings plus a successful safety restore point; if the restore
 point fails, nothing changes. **Undo** restores the exact previous settings
 and works after restarting the app (captured values are saved under
-`%LOCALAPPDATA%\Magic-Eraser\`). Edge and WebView2 binaries are never deleted
+`%LOCALAPPDATA%\PlainClean\`). Edge and WebView2 binaries are never deleted
 (WebView2 is a different program other apps need), full Edge removal and the
 machine-wide OneDrive policy (`DisableFileSyncNGSC`, HKLM) need an
 administrator and are report-only, and OneDrive files are never deleted or
@@ -222,9 +223,9 @@ downloaded, installed, or auto-updated), event-log backup (System and
 Application logs copied to the report folder, never cleared), and a
 USB report (autorun/shortcut/program files in removable-drive roots
 are flagged, never deleted). Backups and reports go to
-`Documents\Magic-Eraser-Reports`. **Protect → "Your own scripts"** is
+`Documents\PlainClean-Reports`. **Protect → "Your own scripts"** is
 opt-in and **off by default**: scripts (`.ps1`/`.bat`/`.cmd`) you put
-in `Documents\Magic-Eraser-Custom-Scripts` are listed with their
+in `Documents\PlainClean-Custom-Scripts` are listed with their
 SHA-256 hash; running one needs the opt-in on, confirmation showing
 the full hash, the hash re-checked at run time (a changed file is
 refused), and a safety restore point first.

@@ -6,7 +6,7 @@ build/
 *.log
 quarantine/
 clamav-db/
-!magic-eraser.spec
+!plainclean.spec
 # Bundled ClamAV binaries: build-time only, never committed (vendor/README.md)
 vendor/clamav/*
 !vendor/clamav/.gitkeep

@@ -58,7 +58,7 @@ REPORT = "report"  # read-only check, or backup that only adds files
 ACTION = "action"  # changes the PC: confirm + admin + restore point
 
 ADMIN_GUIDANCE = (
-    "This needs administrator rights. Close Magic Eraser, right-click "
+    "This needs administrator rights. Close PlainClean, right-click "
     "it, choose \"Run as administrator\", then tick this again. "
     "Nothing was changed.")
 
@@ -211,12 +211,12 @@ def is_elevated(platform=None):
 
 
 def default_report_folder(home=None):
-    return Path(home or Path.home()) / "Documents" / "Magic-Eraser-Reports"
+    return Path(home or Path.home()) / "Documents" / "PlainClean-Reports"
 
 
 def default_custom_scripts_folder(home=None):
     return (Path(home or Path.home()) / "Documents"
-            / "Magic-Eraser-Custom-Scripts")
+            / "PlainClean-Custom-Scripts")
 
 
 def _run(runner, cmd, timeout=300):
@@ -690,7 +690,7 @@ def run_custom_script(path, folder, expected_sha256, confirmed,
 def wrapup_text(results, when=None):
     when = when or datetime.now()
     lines = [
-        "Magic Eraser for PC - check-up wrap-up report",
+        "PlainClean - check-up wrap-up report",
         when.strftime("%Y-%m-%d %H:%M:%S"),
         "",
         "What was run, and what was found. Checks are read-only "
@@ -726,7 +726,7 @@ def write_wrapup_report(results, output_dir, when=None):
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     path = output_dir / when.strftime(
-        "magic-eraser-wrapup-%Y%m%d-%H%M%S.txt")
+        "plainclean-wrapup-%Y%m%d-%H%M%S.txt")
     path.write_text(wrapup_text(results, when), encoding="utf-8")
     return path
 

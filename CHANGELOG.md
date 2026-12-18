@@ -1,14 +1,11 @@
 # Changelog
 
-All notable changes to Magic Eraser for PC are documented in this file.
+All notable changes to PlainClean are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-> Magic Eraser for PC is an independent open-source project. It is not
-> affiliated with, sponsored by, or endorsed by The Procter & Gamble Company
-> (P&G). MAGIC ERASER and MR. CLEAN are trademarks of P&G; this software is
-> not a P&G product.
+> PlainClean is an independent open-source project. It is not
 
 ## [Unreleased]
 
@@ -20,6 +17,11 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 ### Changed
 
+- Renamed from "Magic Eraser for PC" to **PlainClean** (team trademark
+  review: P&G/Google name collisions); exe is now `PlainClean.exe`,
+  repository `andresgastelo/plainclean`, updater/bloatware URLs updated,
+  legacy data folders still honoured.
+
 ### Fixed
 
 ### Security
@@ -27,7 +29,7 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 ## [0.1.0] - 2026-12-17
 
 Initial development day. The project began as "PC Junk Cleaner Antivirus"
-and was renamed to **Magic Eraser for PC** later the same day (see
+and was renamed to **PlainClean** later the same day (see
 *Changed* below). Everything in this section was added on 2026-12-17,
 across commits `8a19597` through `0dad02a`.
 
@@ -84,7 +86,7 @@ across commits `8a19597` through `0dad02a`.
   plain-language reason, never forced.
 - Large files (100 MB+) are flagged for review with path and size; size
   alone never makes a file safe to remove.
-- Every deletion is logged (`magic-eraser.log`, UTF-8, long paths and
+- Every deletion is logged (`plainclean.log`, UTF-8, long paths and
   Unicode filenames preserved). Empty results are stated plainly.
 - No speed or SSD-life claims; estimated space may differ from space
   actually reclaimed.
@@ -149,9 +151,9 @@ across commits `8a19597` through `0dad02a`.
 - CLI: `--update-db`, `--av-scan <path> [--quarantine]
   [--av-engine auto|builtin|clamscan]`, plus the extras flags below.
 - Single-file all-in-one exe as the primary distribution: PyInstaller
-  (`magic-eraser.spec`) bundles an unmodified official ClamAV under
+  (`plainclean.spec`) bundles an unmodified official ClamAV under
   `vendor/clamav`, extracted on first open to
-  `%LOCALAPPDATA%\Magic-Eraser\vendor\clamav`, with the database
+  `%LOCALAPPDATA%\PlainClean\vendor\clamav`, with the database
   auto-downloaded via bundled FreshClam (first download ~200 MB). The
   Inno Setup installer in `installer/` is secondary. GPLv2 notices and a
   source offer are in `THIRD_PARTY_NOTICES.md` and the in-app About /
@@ -304,7 +306,7 @@ across commits `8a19597` through `0dad02a`.
   after a confirmation listing the warnings plus a successful safety
   restore point — if the restore point fails, nothing changes. Exact
   previous values are captured (persisted under
-  `%LOCALAPPDATA%\Magic-Eraser\` for Undo after restart, allowlisted) and
+  `%LOCALAPPDATA%\PlainClean\` for Undo after restart, allowlisted) and
   failed writes are rolled back.
 - Edge and WebView2 binaries are never deleted; full Edge removal and the
   machine-wide OneDrive policy (`DisableFileSyncNGSC`, HKLM) are
@@ -333,9 +335,9 @@ across commits `8a19597` through `0dad02a`.
   installed, or auto-updated), event-log backup (System and Application
   logs copied to the report folder, never cleared), and a USB report
   (autorun/shortcut/program files in removable-drive roots flagged, never
-  deleted). Backups and reports go to `Documents\Magic-Eraser-Reports`.
+  deleted). Backups and reports go to `Documents\PlainClean-Reports`.
 - **Protect → "Your own scripts":** opt-in and off by default. Scripts
-  (`.ps1`/`.bat`/`.cmd`) in `Documents\Magic-Eraser-Custom-Scripts` are
+  (`.ps1`/`.bat`/`.cmd`) in `Documents\PlainClean-Custom-Scripts` are
   listed with their SHA-256 hash; running one requires the opt-in on,
   confirmation showing the full hash, the hash re-checked at run time (a
   changed file is refused), and a safety restore point first.
@@ -368,10 +370,10 @@ across commits `8a19597` through `0dad02a`.
 
 ### Changed
 
-- Renamed from "PC Junk Cleaner Antivirus" to **Magic Eraser for PC**:
-  exe `Magic-Eraser.exe`, PyInstaller spec `magic-eraser.spec`, installer
-  `Magic-Eraser.iss`, updater/bloatware repository
-  `andresgastelo/magic-eraser-pc`, and the P&G trademark disclaimer added
+- Renamed from "PC Junk Cleaner Antivirus" to **PlainClean**:
+  exe `PlainClean.exe`, PyInstaller spec `plainclean.spec`, installer
+  `PlainClean.iss`, updater/bloatware repository
+  `andresgastelo/plainclean`, and the P&G trademark disclaimer added
   to the README, INSTALL, third-party notices, About dialog, onboarding,
   and GUI footer. A legacy data-folder fallback keeps existing quarantine
   and database data from being orphaned by the rename.

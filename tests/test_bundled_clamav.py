@@ -62,7 +62,7 @@ class TestBundledDetection(unittest.TestCase):
         env = {"LOCALAPPDATA": str(self.dir / "AppData" / "Local")}
         dirs = av.bundled_clamav_dirs(environ=env, meipass=str(self.dir / "mei"))
         self.assertEqual(dirs[0], self.dir / "AppData" / "Local"
-                         / "Magic-Eraser" / "vendor" / "clamav")
+                         / "PlainClean" / "vendor" / "clamav")
         self.assertEqual(dirs[1], self.dir / "mei" / "vendor" / "clamav")
         self.assertEqual(av.extracted_clamav_dir(env), dirs[0])
 
@@ -148,10 +148,10 @@ class TestAboutAndSpec(unittest.TestCase):
             self.assertIn(needle, text)
 
     def test_spec_bundles_vendor_onefile_windowed_no_upx(self):
-        spec = (ROOT / "magic-eraser.spec").read_text()
+        spec = (ROOT / "plainclean.spec").read_text()
         for needle in ('"vendor" / "clamav"', "freshclam.exe", "clamscan.exe",
                        "COPYING", "ALLOW_NO_CLAMAV", "console=False",
-                       "upx=False", 'name="Magic-Eraser"',
+                       "upx=False", 'name="PlainClean"',
                        "THIRD_PARTY_NOTICES.md", "clamav.net"):
             self.assertIn(needle, spec)
         # Databases excluded from bundle; missing vendor fails build.

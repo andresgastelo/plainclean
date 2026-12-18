@@ -186,11 +186,8 @@ ONBOARDING_POINTS = [
      "PC. The only network traffic is definition/app update checks "
      "and the bloatware list, which you can see in the status panel."),
     ("About the name",
-     "Magic Eraser for PC is an independent open-source project. "
-     "It is not affiliated with, sponsored by, or endorsed by "
-     "The Procter & Gamble Company (P&G). MAGIC ERASER and "
-     "MR. CLEAN are trademarks of P&G; this software is not a "
-     "P&G product."),
+     "PlainClean: plain, simple cleanup. Independent open-source "
+     "project."),
     ("Honest limits",
      "On-demand scanning only: no real-time shield, firewall or "
      "ransomware rollback. Keep Microsoft Defender on. If the "
