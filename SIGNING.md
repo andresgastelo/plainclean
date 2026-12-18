@@ -29,7 +29,9 @@ author/reviewer/approver roles, published code-signing policy, sign only
 binaries built from own source via trusted build system (GitHub Actions).
 Apply at signpath.org after first public release exists. Bundled ClamAV
 (GPLv2, separate subprocess, not own source) may need disclosure/clarification
-with SignPath; the MIT-only build is the cleaner candidate.
+with SignPath; the MIT-only build is the cleaner candidate. Never bundle
+libclamunrar*.dll (non-OSS freeware) in a signed package (Gemini). Sign own
+exe only, never upstream ClamAV binaries.
 - Workflow already supports it: set repo variables `SIGNPATH_ORGANIZATION_ID`,
   `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_POLICY_SLUG`, `SIGNPATH_ARTIFACT_SLUG`
   and secret `SIGNPATH_API_TOKEN`; release.yml submits via

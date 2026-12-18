@@ -13,9 +13,12 @@ Design rules (Claude security audit, 2026-12-17):
 - Fail closed: network errors, missing checksums, unsigned or tampered
   files all result in "no update offered", never a silent install.
 
-Activation: set GITHUB_OWNER / GITHUB_REPO / EXPECTED_PUBLISHER below once
-the GitHub repo and Azure Artifact Signing identity exist (see SIGNING.md).
-Until then the checker reports "not configured" and does nothing.
+Free-signing two-stage design (team consensus 2026-12-17, no Azure/spending):
+Stage 1 (today): unsigned releases gated by SHA-256 + Ed25519-signed manifest
+(once key embedded). Requiring Authenticode now would hard-block all updates.
+Stage 2 (if SignPath Foundation OSS signing approved): set
+EXPECTED_PUBLISHER_SUBJECT to the SignPath Foundation subject; Authenticode
+Valid + exact publisher then becomes mandatory. See SIGNING.md.
 """
 from __future__ import annotations
 
@@ -32,7 +35,8 @@ from pathlib import Path
 APP_VERSION = "0.1.0"
 GITHUB_OWNER = "andresgastelo"
 GITHUB_REPO = "pc-junk-cleaner-antivirus"
-EXPECTED_PUBLISHER_SUBJECT = ""  # exact SignerCertificate.Subject once validated, e.g. "CN=Percy Andres Trujillo Gastelo, O=..., L=Henderson, S=Nevada, C=US"
+EXPECTED_PUBLISHER_SUBJECT = ""  # set to SignPath Foundation subject after OSS approval; empty = Stage 1 unsigned
+REQUIRE_AUTHENTICODE = bool(EXPECTED_PUBLISHER_SUBJECT)  # two-stage: see docstring
 ASSET_NAME = "PC-Junk-Cleaner-Antivirus.exe"
 CHECKSUM_ASSET = "SHA256SUMS.txt"
 MANIFEST_ASSET = "manifest.json"
@@ -252,9 +256,11 @@ def download_and_verify(info: UpdateInfo, dest_dir: Path,
                                  or target.stat().st_size != manifest["size"]):
         target.unlink(missing_ok=True)
         return None
-    if not verify_checksum(target, sums_text) or \
-            not verify_authenticode(target, runner=runner):
-        target.unlink(missing_ok=True)  # unsigned/tampered: delete, never offer
+    if not verify_checksum(target, sums_text):
+        target.unlink(missing_ok=True)  # tampered: delete, never offer
+        return None
+    if REQUIRE_AUTHENTICODE and not verify_authenticode(target, runner=runner):
+        target.unlink(missing_ok=True)  # Stage 2: unsigned/wrong publisher
         return None
     _verified_paths.add(str(target.resolve()))
     return target
@@ -264,7 +270,7 @@ def launch_verified_update(path: Path) -> bool:
     """Explicit user action only. Refuses anything not verified above."""
     if str(path.resolve()) not in _verified_paths:
         return False
-    if not verify_authenticode(path):
+    if REQUIRE_AUTHENTICODE and not verify_authenticode(path):
         return False  # re-verify immediately before launch (TOCTOU)
     if sys.platform != "win32":
         return False
@@ -363,7 +369,8 @@ def download_and_verify_report(info, dest_dir, opener=None, runner=None):
                               "be run. Your installed version is unchanged.")
         return None, report
     sig = verify_authenticode_detailed(path, runner=runner)
-    report["checks"].update(sha256="pass", authenticode="pass",
+    report["checks"].update(sha256="pass",
+        authenticode="pass" if REQUIRE_AUTHENTICODE else "not_required_stage1_unsigned",
         manifest_sig="pass" if MANIFEST_PUBLIC_KEY_HEX else "not_checked")
     report.update(state="verified", checksum="SHA-256 match",
                   signature_status=sig["status"], signer=sig["subject"],

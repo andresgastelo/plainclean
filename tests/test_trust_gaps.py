@@ -102,7 +102,8 @@ class TestUpdateTransparency(unittest.TestCase):
             "https://github.com/x/SHA256SUMS.txt")
         opener = fake_opener({"app.exe": exe, "SHA256SUMS.txt": sums})
         class R: stdout = "NotSigned\n"
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory() as td, \
+                patch.object(updater, "REQUIRE_AUTHENTICODE", True):  # Stage 2
             path, report = updater.download_and_verify_report(
                 info, Path(td), opener=opener, runner=lambda c: R())
             self.assertIsNone(path)
@@ -118,7 +119,8 @@ class TestUpdateTransparency(unittest.TestCase):
             "https://github.com/x/SHA256SUMS.txt")
         opener = fake_opener({"app.exe": exe, "SHA256SUMS.txt": sums})
         class R: stdout = "Valid\nCN=Someone\n"
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory() as td, \
+                patch.object(updater, "REQUIRE_AUTHENTICODE", True):  # Stage 2
             path, report = updater.download_and_verify_report(
                 info, Path(td), opener=opener, runner=lambda c: R())
             self.assertIsNotNone(path)
@@ -126,7 +128,8 @@ class TestUpdateTransparency(unittest.TestCase):
             self.assertEqual(report["signature_status"], "Valid")
         bad = updater.UpdateInfo("0.2.0", "https://evil.example/app.exe",
                                  "https://github.com/x/SHA256SUMS.txt")
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory() as td, \
+                patch.object(updater, "REQUIRE_AUTHENTICODE", True):  # Stage 2
             path, report = updater.download_and_verify_report(bad, Path(td))
             self.assertIsNone(path)
             self.assertIn("not an official GitHub", report["message"])

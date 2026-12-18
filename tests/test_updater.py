@@ -102,13 +102,15 @@ class TestUpdater(unittest.TestCase):
     def test_unsigned_deleted_never_offered(self):
         exe = b"MZ-unsigned"
         sums = f"{hashlib.sha256(exe).hexdigest()}  {updater.ASSET_NAME}\n"
-        self.assertIsNone(
-            self._download(exe, sums, "NotSigned\n"))
+        with patch.object(updater, "REQUIRE_AUTHENTICODE", True):  # Stage 2
+            self.assertIsNone(
+                self._download(exe, sums, "NotSigned\n"))
 
     def test_wrong_publisher_refused(self):
         exe = b"MZ-wrong-signer"
         sums = f"{hashlib.sha256(exe).hexdigest()}  {updater.ASSET_NAME}\n"
-        with patch.object(updater, "EXPECTED_PUBLISHER_SUBJECT", "CN=Percy Trujillo"):
+        with patch.object(updater, "REQUIRE_AUTHENTICODE", True), \
+                patch.object(updater, "EXPECTED_PUBLISHER_SUBJECT", "CN=Percy Trujillo"):
             self.assertIsNone(
                 self._download(exe, sums, "Valid\nCN=Someone Else\n"))
 
