@@ -330,7 +330,9 @@ def about_text():
     offer for the bundled ClamAV, MIT for this app)."""
     return (
         f"{APP_NAME}\n"
-        "Junk-file cleaner + second-opinion virus scanner.\n"
+        "On-demand malware scanner and system cleaner powered by ClamAV.\n"
+        "Not a replacement for Microsoft Defender or a complete "
+        "endpoint-protection suite - keep Defender on.\n"
         "This app is free software under the MIT License "
         "(Copyright (c) 2026 Percy Trujillo; see LICENSE).\n\n"
         "Bundled antivirus engine: ClamAV\n"

@@ -92,6 +92,8 @@ pyinstaller --onefile --windowed --name PC-Junk-Cleaner gui.py
 ```
 
 ## Antivirus edition (open source, MIT)
+On-demand malware scanner and system cleaner powered by ClamAV. Not a replacement for Microsoft Defender or a complete endpoint-protection suite - keep Defender on. See TRUST.md / FALSE_POSITIVES.md.
+
 Fork of PC Junk Cleaner adding a second-opinion virus scanner (`antivirus.py`):
 hash signatures (MD5/SHA-1/SHA-256), byte patterns, built-in YARA-like rules,
 PE/entropy heuristics, double-extension/autorun-location checks, and quarantine

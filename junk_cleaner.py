@@ -655,6 +655,20 @@ def run_gui():
     tk.Label(root, text="PC Junk Cleaner + Antivirus", font=("Segoe UI", 16, "bold")).pack(pady=(10, 2))
     tk.Label(root, text="Review temporary files and choose what to remove.\n"
                         "Preview first. Nothing is deleted until you confirm.").pack(pady=2)
+    # ChatGPT trust #5/#8: protection-status panel, never "fully protected"
+    status_panel = tk.Label(root, wraplength=760, justify="left",
+        relief="groove", borderwidth=1, padx=10, pady=6,
+        text="Protection status: checking engine and virus definitions…")
+    status_panel.pack(fill="x", padx=14, pady=4)
+    def refresh_status_panel():
+        def work():
+            try:
+                import trust
+                txt = trust.protection_status_text(trust.protection_status())
+            except Exception as e:
+                txt = f"Protection unavailable: status check failed: {e}"
+            root.after(0, status_panel.config, {"text": txt})
+        threading.Thread(target=work, daemon=True).start()
 
     header = tk.Frame(root); header.pack(fill="x", padx=14, pady=(8, 2))
     for text, w in (("Tick", 6), ("Category", 34), ("Items", 10), ("Estimated space", 18)):
@@ -757,6 +771,7 @@ def run_gui():
             except Exception as e:
                 msg = f"Protection unavailable: database update failed: {e}"
             root.after(0, av_status.config, {"text": msg})
+            refresh_status_panel()
         threading.Thread(target=work, daemon=True).start()
     def av_scan():
         from tkinter import filedialog
@@ -823,6 +838,22 @@ def run_gui():
         tk.Button(win, text="Close", command=win.destroy).pack(pady=(0, 10))
     tk.Button(av_frame, text="About / licenses",
               command=show_about).pack(side="left", padx=4)
+    def do_repair():
+        def work():
+            try:
+                import trust
+                msg = "\n".join(trust.repair())
+            except Exception as e:
+                msg = f"Repair failed: {e}"
+            root.after(0, lambda: messagebox.showinfo(
+                "Repair / reinstall", msg + "\n\nYour quarantine and "
+                "virus database were kept. Press Update virus database "
+                "to re-verify definitions."))
+            refresh_status_panel()
+        threading.Thread(target=work, daemon=True).start()
+    tk.Button(av_frame, text="Repair / reinstall",
+              command=do_repair).pack(side="left", padx=4)
+    refresh_status_panel()
     av_update()  # update-on-open via FreshClam if DB stale (>24h), fail-closed
     progress = ttk.Progressbar(root, mode="determinate", maximum=100)
     progress.pack(fill="x", padx=14, pady=2)

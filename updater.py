@@ -30,11 +30,21 @@ from dataclasses import dataclass
 from pathlib import Path
 
 APP_VERSION = "0.1.0"
-GITHUB_OWNER = "YOUR_GITHUB_USERNAME"   # TODO(Percy): set after repo creation
+GITHUB_OWNER = "andresgastelo"
 GITHUB_REPO = "pc-junk-cleaner-antivirus"
 EXPECTED_PUBLISHER_SUBJECT = ""  # exact SignerCertificate.Subject once validated, e.g. "CN=Percy Andres Trujillo Gastelo, O=..., L=Henderson, S=Nevada, C=US"
 ASSET_NAME = "PC-Junk-Cleaner-Antivirus.exe"
 CHECKSUM_ASSET = "SHA256SUMS.txt"
+MANIFEST_ASSET = "manifest.json"
+MANIFEST_SIG_ASSET = "manifest.json.sig"
+# Ed25519 public key for signed update manifests (ChatGPT trust #3):
+# separate from Authenticode. Generate offline with
+# tools/sign_manifest.py keygen, embed ONLY the public key here.
+# Empty = manifest verification not yet activated; once set, a release
+# without a valid signed manifest is never offered (fail closed).
+MANIFEST_PUBLIC_KEY_HEX = ""
+MAX_MANIFEST_BYTES = 64 * 1024
+MAX_UPDATE_BYTES = 500 * 1024 * 1024
 _API = "https://api.github.com/repos/{owner}/{repo}/releases/latest"
 
 _verified_paths: set[str] = set()
@@ -46,6 +56,8 @@ class UpdateInfo:
     download_url: str
     checksum_url: str
     notes: str = ""
+    manifest_url: str = ""
+    manifest_sig_url: str = ""
 
 
 def is_configured() -> bool:
@@ -83,10 +95,15 @@ def check_for_update(opener=None) -> UpdateInfo | None:
               for a in data.get("assets", [])}
     if ASSET_NAME not in assets or CHECKSUM_ASSET not in assets:
         return None  # release without checksums is never offered
+    if MANIFEST_PUBLIC_KEY_HEX and (MANIFEST_ASSET not in assets
+                                    or MANIFEST_SIG_ASSET not in assets):
+        return None  # signed manifest required once key is embedded
     return UpdateInfo(version=tag.lstrip("vV"),
                       download_url=assets[ASSET_NAME],
                       checksum_url=assets[CHECKSUM_ASSET],
-                      notes=str(data.get("body", ""))[:2000])
+                      notes=str(data.get("body", ""))[:2000],
+                      manifest_url=assets.get(MANIFEST_ASSET, ""),
+                      manifest_sig_url=assets.get(MANIFEST_SIG_ASSET, ""))
 
 
 def sha256_of(path: Path) -> str:
@@ -133,10 +150,45 @@ def verify_authenticode(path: Path, runner=None) -> bool:
     return True
 
 
+def verify_manifest(manifest_bytes: bytes, sig_hex: str,
+                    expected_version: str = "") -> dict | None:
+    """Verify Ed25519-signed manifest BEFORE downloading the exe.
+    Returns manifest dict or None (fail closed). Checks signature,
+    asset name, version newer than local (anti-rollback), size cap."""
+    if not MANIFEST_PUBLIC_KEY_HEX:
+        return None
+    if len(manifest_bytes) > MAX_MANIFEST_BYTES:
+        return None
+    try:
+        import ed25519
+        pk = bytes.fromhex(MANIFEST_PUBLIC_KEY_HEX)
+        sig = bytes.fromhex(sig_hex.strip())
+        if not ed25519.verify(pk, manifest_bytes, sig):
+            return None
+        m = json.loads(manifest_bytes.decode("utf-8"))
+    except Exception:
+        return None
+    if m.get("asset") != ASSET_NAME:
+        return None
+    if not is_newer(str(m.get("version", ""))):
+        return None  # rollback / replay of old signed manifest
+    if expected_version and parse_version(str(m["version"])) != parse_version(expected_version):
+        return None
+    size = m.get("size")
+    if not isinstance(size, int) or not (0 < size <= MAX_UPDATE_BYTES):
+        return None
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", str(m.get("sha256", ""))):
+        return None
+    return m
+
+
 def download_and_verify(info: UpdateInfo, dest_dir: Path,
                         opener=None, runner=None) -> Path | None:
     """Download update + checksums; return path only if fully verified."""
-    for u in (info.download_url, info.checksum_url):
+    urls = [info.download_url, info.checksum_url]
+    if MANIFEST_PUBLIC_KEY_HEX:
+        urls += [info.manifest_url, info.manifest_sig_url]
+    for u in urls:
         host = urllib.parse.urlparse(u).hostname or ""
         if host not in ("github.com", "objects.githubusercontent.com",
                         "release-assets.githubusercontent.com"):
@@ -144,17 +196,34 @@ def download_and_verify(info: UpdateInfo, dest_dir: Path,
     dest_dir.mkdir(parents=True, exist_ok=True)
     target = dest_dir / ASSET_NAME
     open_fn = opener or urllib.request.urlopen
+    manifest = None
     try:
+        if MANIFEST_PUBLIC_KEY_HEX:
+            with open_fn(info.manifest_url, timeout=30) as resp:
+                mbytes = resp.read(MAX_MANIFEST_BYTES + 1)
+            with open_fn(info.manifest_sig_url, timeout=30) as resp:
+                sig_hex = resp.read(4096).decode("ascii", "replace")
+            manifest = verify_manifest(mbytes, sig_hex, info.version)
+            if manifest is None:
+                return None  # unverified manifest: exe never downloaded
         with open_fn(info.checksum_url, timeout=30) as resp:
             sums_text = resp.read().decode("utf-8", "replace")
         with open_fn(info.download_url, timeout=300) as resp, \
                 open(target, "wb") as fh:
+            written = 0
             while True:
                 chunk = resp.read(1024 * 1024)
                 if not chunk:
                     break
+                written += len(chunk)
+                if written > MAX_UPDATE_BYTES:
+                    raise ValueError("update exceeds size cap")
                 fh.write(chunk)
     except Exception:
+        target.unlink(missing_ok=True)
+        return None
+    if manifest is not None and (sha256_of(target) != manifest["sha256"].lower()
+                                 or target.stat().st_size != manifest["size"]):
         target.unlink(missing_ok=True)
         return None
     if not verify_checksum(target, sums_text) or \

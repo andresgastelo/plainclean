@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: write   # create the GitHub Release
+  attestations: write  # build provenance attestation (ChatGPT trust #10)
   id-token: write   # OIDC login to Azure (no stored Azure password)
 
 jobs:
@@ -29,7 +30,10 @@ jobs:
       - name: Build exe (PyInstaller)
         run: |
           python -m pip install --upgrade pip pyinstaller
-          pyinstaller --onefile --windowed --noupx --name PC-Junk-Cleaner-Antivirus gui.py
+          $env:ALLOW_NO_CLAMAV = "1"  # CI has no vendor/clamav; release exe must be built with vendor present or labelled cleaner-only
+          pyinstaller pc-junk-cleaner-antivirus.spec
+          $env:ONEDIR = "1"; pyinstaller pc-junk-cleaner-antivirus.spec  # one-folder build (fewer FP heuristics)
+          Compress-Archive dist\PC-Junk-Cleaner-Antivirus\* dist\PC-Junk-Cleaner-Antivirus-onedir.zip
 
       - name: Azure login (OIDC)
         if: vars.SIGNING_ACCOUNT != ''
@@ -69,6 +73,21 @@ jobs:
           "$hash  PC-Junk-Cleaner-Antivirus.exe" | Out-File -Encoding ascii dist\SHA256SUMS.txt
           Get-Content dist\SHA256SUMS.txt
 
+      - name: Update manifest (unsigned until offline Ed25519 signing)
+        shell: pwsh
+        run: |
+          $f = Get-Item dist\PC-Junk-Cleaner-Antivirus.exe
+          $m = [ordered]@{ version = $env:GITHUB_REF_NAME.TrimStart('v'); asset = 'PC-Junk-Cleaner-Antivirus.exe';
+            sha256 = (Get-FileHash $f -Algorithm SHA256).Hash.ToLower(); size = $f.Length;
+            released = (Get-Date -AsUTC -Format 'yyyy-MM-dd') }
+          $m | ConvertTo-Json | Out-File -Encoding ascii dist\manifest.json
+          Write-Host 'Maintainer: sign dist/manifest.json OFFLINE with tools/sign_manifest.py and upload manifest.json.sig (see SIGNING.md).'
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/PC-Junk-Cleaner-Antivirus.exe
+            dist/PC-Junk-Cleaner-Antivirus-onedir.zip
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -81,6 +100,6 @@ jobs:
             "WARNING: UNSIGNED build (signing not yet configured, see SIGNING.md). SmartScreen will warn."
           }
           gh release create $env:GITHUB_REF_NAME `
-            dist\PC-Junk-Cleaner-Antivirus.exe dist\SHA256SUMS.txt `
+            dist\PC-Junk-Cleaner-Antivirus.exe dist\PC-Junk-Cleaner-Antivirus-onedir.zip dist\SHA256SUMS.txt dist\manifest.json `
             --title "PC Junk Cleaner Antivirus $env:GITHUB_REF_NAME" `
             --notes $notes

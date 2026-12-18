@@ -119,3 +119,16 @@ labelled **UNSIGNED** release so the pipeline can be tested end-to-end free.
 - Updater already enforces: exact publisher subject, anti-rollback
   (remote version must be higher), GitHub-only download hosts, re-verify
   signature immediately before launch, never auto-run.
+
+## Signed update manifest (Ed25519, separate from Authenticode)
+1. Once, offline: `python tools/sign_manifest.py keygen` -> embed the
+   printed public key in `updater.MANIFEST_PUBLIC_KEY_HEX`; move
+   `manifest-signing-key.hex` offline (never commit/CI). It is gitignored.
+2. Per release: workflow emits `dist/manifest.json`; sign it offline
+   (`python tools/sign_manifest.py sign manifest.json`) and upload
+   `manifest.json` + `manifest.json.sig` to the GitHub Release.
+3. App verifies the manifest signature BEFORE downloading the exe,
+   then SHA-256/size, then Authenticode, re-verifying before launch.
+   Once the public key is embedded, unsigned-manifest releases are
+   never offered. Losing the private key = ship a new public key in a
+   manually-downloaded signed release; treat it like a root key.

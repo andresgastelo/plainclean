@@ -98,11 +98,14 @@ a = Analysis(
 )
 pyz = PYZ(a.pure)
 
+# ONEDIR=1: one-folder build (ChatGPT trust #2: fewer PyInstaller
+# one-file heuristic false positives; also the repair-friendly layout).
+ONEDIR = os.environ.get("ONEDIR") == "1"
 exe = EXE(
     pyz,
     a.scripts,
-    a.binaries,
-    a.datas,
+    [] if ONEDIR else a.binaries,
+    [] if ONEDIR else a.datas,
     [],
     name="PC-Junk-Cleaner-Antivirus",
     debug=False,
@@ -119,3 +122,7 @@ exe = EXE(
     entitlements_file=None,
     # icon="app.ico",  # TODO(Percy): add icon before release
 )
+
+if ONEDIR:
+    coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False,
+                   name="PC-Junk-Cleaner-Antivirus")

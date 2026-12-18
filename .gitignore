@@ -10,3 +10,9 @@ clamav-db/
 # Bundled ClamAV binaries: build-time only, never committed (vendor/README.md)
 vendor/clamav/*
 !vendor/clamav/.gitkeep
+manifest-signing-key.hex
+vendor/clamav/*
+!vendor/clamav/.gitkeep
+dist/
+build/
+__pycache__/
