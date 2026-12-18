@@ -164,6 +164,29 @@ samples. ClamAV and its databases are GPLv2 (Cisco Talos); this code is MIT,
 never links ClamAV, and runs the bundled/system copy only as a separate
 process (see THIRD_PARTY_NOTICES.md).
 
+## Turn off Copilot, OneDrive, and Edge (tickboxes)
+**Clean** section, "Microsoft apps you may not want": tickboxes to turn off
+**Microsoft Copilot** (`TurnOffWindowsCopilot` policy + taskbar button off +
+Edge sidebar hidden; the separate Copilot app / Microsoft 365 Copilot are not
+removed) and **OneDrive** (per-user startup entry removed + hidden in File
+Explorer). **Protect** section, "Microsoft Edge": a tickbox to block Edge from
+opening for your account (`DisallowRun` + startup-boost/background policies +
+auto-launch entries removed) — it lives in Protect, not Clean, because nothing
+is deleted or freed and blocking a browser affects links/defaults. All three
+are per-user (HKCU) only, never pre-ticked, show plain status (still on /
+partly off / turned off / Can't check), and apply only after a confirmation
+listing the warnings plus a successful safety restore point; if the restore
+point fails, nothing changes. **Undo** restores the exact previous settings
+and works after restarting the app (captured values are saved under
+`%LOCALAPPDATA%\Magic-Eraser\`). Edge and WebView2 binaries are never deleted
+(WebView2 is a different program other apps need), full Edge removal and the
+machine-wide OneDrive policy (`DisableFileSyncNGSC`, HKLM) need an
+administrator and are report-only, and OneDrive files are never deleted or
+moved — before turning OneDrive off, the app reports cloud-only placeholder
+files and Desktop/Documents/Pictures folders living inside OneDrive, and warns
+to let sync finish and keep a backup first. Sign out and back in for startup
+changes to take full effect.
+
 ## Pre-installed bloatware (1-click)
 **Clean** section, "Check for unwanted pre-installed apps": detects OEM/trial/adware Appx
 packages + installed programs against `bloatware_db.json` (51 curated

@@ -654,8 +654,9 @@ TRADEMARK_DISCLAIMER = (
     "ERASER and MR. CLEAN are trademarks of P&G; this is not a P&G "
     "product.")
 GUI_SECTIONS = (
-    ("Clean", "Free up space: junk files and unwanted pre-installed apps."),
-    ("Protect", "Check for viruses and make this PC safer."),
+    ("Clean", "Free up space: junk files, unwanted pre-installed apps, "
+              "and turning off Copilot/OneDrive."),
+    ("Protect", "Check for viruses, make this PC safer, and block Edge."),
 )
 # key -> (plain label, one-line help). No jargon in the main view.
 PLAIN_CATEGORY_LABELS = {
@@ -1145,6 +1146,219 @@ def run_gui():
     tk.Button(bloat_frame, text="Check for unwanted pre-installed apps",
               font=("Segoe UI", 12, "bold"), command=show_bloatware).pack(
                   anchor="w", padx=10, pady=(4, 10), ipady=4)
+    # --- Microsoft apps you may not want (Copilot / OneDrive / Edge) ---
+    # Copilot + OneDrive are Clean (unwanted pre-installed apps, like
+    # bloatware above). Edge is Protect, not Clean: nothing is deleted
+    # or freed, and blocking a browser affects links/defaults, so it
+    # sits with the safety settings. All three are per-user (HKCU),
+    # reversible with Undo, and gated by confirmation + a successful
+    # safety restore point (enforced in microsoft_apps.py). Edge and
+    # WebView2 binaries are never deleted; admin/machine policies and
+    # full Edge removal are report-only.
+    import microsoft_apps as _msapps
+    ms_app_buttons = []
+    ms_vars, ms_rows, ms_details = {}, {}, {}
+    ms_previous = _msapps.load_previous()  # Undo survives app restart
+    ms_undo_btns = {}
+    _ms_status_colors = {_msapps.OFF: "#137333", _msapps.ON: "#B3261E",
+                         _msapps.PARTLY: "#B3261E",
+                         _msapps.CANT_CHECK: GUI_COLORS["muted"]}
+    def _ms_restore_point():
+        return ensure_restore_point("before", log_file_path(),
+                                    required=True)
+    def _ms_refresh_undo_btns():
+        for keys, btn in ms_undo_btns.values():
+            btn.config(state="normal" if any(
+                e["key"] in keys for e in ms_previous) else "disabled")
+    def refresh_ms_apps():
+        def work():
+            try:
+                results = _msapps.check_all()
+            except Exception:
+                results = []
+            def done():
+                for result in results:
+                    if result.key not in ms_rows:
+                        continue
+                    cb, status_label, detail_label = ms_rows[result.key]
+                    ms_details[result.key] = result.detail
+                    status_label.config(
+                        text=result.status_text,
+                        fg=_ms_status_colors[result.status])
+                    detail_label.config(
+                        text=f"{result.detail} "
+                             f"{_msapps.ITEMS_BY_KEY[result.key].help}")
+                    cb.config(state="normal" if result.tickable
+                              else "disabled")
+                    if not result.tickable:
+                        ms_vars[result.key].set(False)
+                _ms_refresh_undo_btns()
+            root.after(0, done)
+        threading.Thread(target=work, daemon=True).start()
+    def _ms_confirm(title, text, yes_text, on_yes):
+        dlg = tk.Toplevel(root); dlg.title(title); dlg.transient(root)
+        dlg.grab_set(); dlg.geometry("620x520")
+        box = tk.Text(dlg, wrap="word", font=("Segoe UI", 12))
+        box.pack(fill="both", expand=True, padx=12, pady=10)
+        box.insert("1.0", text); box.config(state="disabled")
+        btns = tk.Frame(dlg); btns.pack(pady=10)
+        tk.Button(btns, text="Keep them", width=16,
+                  font=("Segoe UI", 12),
+                  command=dlg.destroy).pack(side="left", padx=6)
+        tk.Button(btns, text=yes_text, width=24,
+                  font=("Segoe UI", 13, "bold"),
+                  bg=GUI_COLORS["primary_background"],
+                  fg=GUI_COLORS["primary_text"],
+                  command=lambda: (dlg.destroy(), on_yes())).pack(
+                      side="left", padx=6)
+    def confirm_and_apply_ms_apps(keys):
+        ticked = [k for k in keys if ms_vars[k].get()]
+        if not ticked:
+            messagebox.showinfo("Nothing ticked",
+                                "Tick at least one option first.")
+            return
+        def do_apply():
+            set_busy(True)
+            def work():
+                outcome = _msapps.apply_selected(
+                    ticked, confirmed=True,
+                    restore_point=_ms_restore_point)
+                def done():
+                    set_busy(False)
+                    if outcome.refused:
+                        messagebox.showwarning("Nothing was changed",
+                                               outcome.refused)
+                        return
+                    # Keep earlier undo entries for other options;
+                    # replace entries for the ones just applied.
+                    ms_previous[:] = [e for e in ms_previous
+                                      if e["key"] not in outcome.applied]
+                    ms_previous.extend(outcome.previous)
+                    try:
+                        _msapps.save_previous(ms_previous)
+                    except Exception:
+                        pass
+                    names = [_msapps.ITEMS_BY_KEY[k].label
+                             for k in outcome.applied]
+                    msg = ("Turned off:\n" + "\n".join(
+                        "\u2022 " + n for n in names) if names
+                        else "Nothing was turned off.")
+                    if outcome.errors:
+                        msg += "\n\nProblems:\n" + "\n".join(
+                            f"{_msapps.ITEMS_BY_KEY[k].label}: {e}"
+                            for k, e in outcome.errors.items())
+                    msg += ("\n\nYou can undo this with the Undo button "
+                            "below. Sign out and back in for startup "
+                            "changes to take full effect.")
+                    messagebox.showinfo("Microsoft apps", msg)
+                    refresh_ms_apps()
+                root.after(0, done)
+            threading.Thread(target=work, daemon=True).start()
+        _ms_confirm(
+            "Turn these off?",
+            _msapps.confirmation_text(
+                ticked, {k: ms_details.get(k, "") for k in ticked}),
+            "Yes, turn them off", do_apply)
+    def confirm_and_undo_ms_apps(keys):
+        entries = [e for e in ms_previous if e["key"] in keys]
+        if not entries:
+            return
+        names = "\n".join("\u2022 " + _msapps.ITEMS_BY_KEY[k].label
+                          for k in dict.fromkeys(
+                              e["key"] for e in entries))
+        def do_undo():
+            set_busy(True)
+            def work():
+                outcome = _msapps.undo_selected(
+                    entries, confirmed=True,
+                    restore_point=_ms_restore_point)
+                def done():
+                    set_busy(False)
+                    if outcome.refused:
+                        messagebox.showwarning("Nothing was changed",
+                                               outcome.refused)
+                        return
+                    ms_previous[:] = [e for e in ms_previous
+                                      if e["key"] not in outcome.applied]
+                    try:
+                        _msapps.save_previous(ms_previous)
+                    except Exception:
+                        pass
+                    messagebox.showinfo(
+                        "Microsoft apps",
+                        f"Undid {len(outcome.applied)} option(s). "
+                        "Sign out and back in for startup changes to "
+                        "take full effect.")
+                    refresh_ms_apps()
+                root.after(0, done)
+            threading.Thread(target=work, daemon=True).start()
+        _ms_confirm(
+            "Undo these options?",
+            "Put these back how they were?\n\n" + names +
+            "\n\nA safety restore point will be made first. If that "
+            "fails, nothing will be changed.",
+            "Yes, undo", do_undo)
+    def build_ms_apps_frame(parent, keys, title, intro, apply_text):
+        frame = tk.Frame(parent, bg=GUI_COLORS["background"],
+                         relief="groove", borderwidth=1)
+        frame.pack(fill="x", padx=14, pady=(6, 4))
+        tk.Label(frame, text=title, font=("Segoe UI", 13, "bold"),
+                 bg=GUI_COLORS["background"],
+                 fg=GUI_COLORS["text"]).pack(anchor="w", padx=10,
+                                             pady=(8, 0))
+        tk.Label(frame, font=("Segoe UI", 11), wraplength=780,
+                 justify="left", bg=GUI_COLORS["background"],
+                 fg=GUI_COLORS["muted"], text=intro).pack(
+                     anchor="w", padx=10)
+        for key in keys:
+            item = _msapps.ITEMS_BY_KEY[key]
+            row = tk.Frame(frame, bg=GUI_COLORS["background"])
+            row.pack(fill="x", padx=10, pady=5)
+            row.columnconfigure(0, weight=1)
+            var = tk.BooleanVar(value=False)  # never pre-ticked
+            ms_vars[key] = var
+            cb = tk.Checkbutton(
+                row, variable=var, text=item.label, anchor="w",
+                font=("Segoe UI", 13), wraplength=520, justify="left",
+                bg=GUI_COLORS["background"], fg=GUI_COLORS["text"],
+                activebackground=GUI_COLORS["background"],
+                state="disabled")  # enabled after check, if still on
+            cb.grid(row=0, column=0, sticky="w")
+            status_label = tk.Label(row, text="Checking\u2026",
+                                    font=("Segoe UI", 12, "bold"),
+                                    bg=GUI_COLORS["background"],
+                                    fg=GUI_COLORS["muted"])
+            status_label.grid(row=0, column=1, sticky="e", padx=(8, 4))
+            detail_label = tk.Label(
+                row, text=item.help, font=("Segoe UI", 11), anchor="w",
+                wraplength=720, justify="left",
+                bg=GUI_COLORS["background"], fg=GUI_COLORS["muted"])
+            detail_label.grid(row=1, column=0, columnspan=2,
+                              sticky="w", padx=(28, 0))
+            ms_rows[key] = (cb, status_label, detail_label)
+        btns = tk.Frame(frame, bg=GUI_COLORS["background"])
+        btns.pack(anchor="w", padx=10, pady=(4, 10))
+        apply_btn = tk.Button(
+            btns, text=apply_text, font=("Segoe UI", 12, "bold"),
+            command=lambda: confirm_and_apply_ms_apps(keys))
+        apply_btn.pack(side="left", padx=(0, 6), ipady=4)
+        undo_btn = tk.Button(
+            btns, text="Undo", font=("Segoe UI", 12), state="disabled",
+            command=lambda: confirm_and_undo_ms_apps(keys))
+        undo_btn.pack(side="left", padx=6, ipady=4)
+        ms_app_buttons.append(apply_btn)  # undo btn state is entry-driven
+        ms_undo_btns[tuple(keys)] = (keys, undo_btn)
+        return frame
+    build_ms_apps_frame(
+        clean_tab, _msapps.CLEAN_KEYS,
+        "Microsoft apps you may not want",
+        "Copilot and OneDrive came with Windows. Tick what to turn "
+        "off for your account, confirm the list (including the "
+        "OneDrive sync check), and a safety restore point is made "
+        "first. Nothing is uninstalled and no files are deleted; "
+        "you can undo afterwards.",
+        "Turn off ticked Microsoft apps")
+    refresh_ms_apps()
     # --- ChatGPT gaps: quarantine recovery / update transparency /
     # Trust & Safety onboarding / admin transparency ---
     trust_frame = tk.Frame(protect_tab, bg=GUI_COLORS["background"]); trust_frame.pack(fill="x", padx=14, pady=6)
@@ -1342,7 +1556,8 @@ def run_gui():
 
     def set_busy(busy):
         state["busy"] = busy
-        for b in (scan_btn, safe_btn, clear_btn, *hardening_buttons):
+        for b in (scan_btn, safe_btn, clear_btn, *hardening_buttons,
+                  *ms_app_buttons):
             b.config(state="disabled" if busy else "normal")
         refresh_primary()
 
@@ -1648,6 +1863,20 @@ def run_gui():
     undo_hardening_btn.pack(side="left", padx=4, ipady=3)
     hardening_buttons = [apply_hardening_btn, check_hardening_btn]
     refresh_hardening()
+    # Edge blocking lives in Protect (see microsoft_apps.py): it
+    # deletes nothing and frees no space; it changes link/default
+    # behaviour, so it belongs with the safety settings, with the
+    # WebView2/default-browser warnings up front.
+    build_ms_apps_frame(
+        protect_tab, _msapps.PROTECT_KEYS,
+        "Microsoft Edge",
+        "Blocking Edge is a safety/defaults choice, not cleaning: "
+        "nothing is deleted, Edge and WebView2 stay installed, and "
+        "apps that use WebView2 keep working. Tick it, confirm the "
+        "warnings, and a safety restore point is made first. You "
+        "can undo afterwards.",
+        "Block Edge for my account")
+    refresh_ms_apps()
 
     btns = tk.Frame(clean_tab, bg=GUI_COLORS["background"])
     btns.pack(pady=8)
