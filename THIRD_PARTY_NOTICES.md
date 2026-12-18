@@ -99,6 +99,17 @@ the same official site the user downloads from.
 - Microsoft Defender / Windows Security is a Microsoft product; this
   app is a companion second-opinion scanner, not a replacement for
   it. Keep Defender turned on.
+- Second-opinion scan tools linked from the Protect tab
+  (Malwarebytes Free and AdwCleaner by Malwarebytes, Kaspersky Virus
+  Removal Tool by Kaspersky, Sophos Scan & Clean / HitmanPro by
+  Sophos, Microsoft Safety Scanner by Microsoft, and ESET Online
+  Scanner by ESET) are **linked only**: this app opens each vendor's
+  official download page in the user's browser and does not bundle,
+  redistribute, download, install, or run any of them. Users obtain
+  them directly from the vendor under the vendor's own terms. The
+  product and company names are trademarks of their respective
+  owners, used only to identify the tools; this project is not
+  affiliated with, sponsored by, or endorsed by any of them.
 - Inno Setup (used to build the Windows installer) is by Jordan
   Russell / Martijn Laan; building with it does not make this app
   subject to Inno Setup's license.

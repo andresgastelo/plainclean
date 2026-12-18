@@ -98,6 +98,19 @@ be ticked and applied, and only after confirmation plus a successful
 safety restore point; they can be undone. Risky/administrator items
 are report-only with guidance — the app never changes Defender,
 firewall, encryption, or admin settings.
+
+**Protect second opinion scans:** tickboxes for Malwarebytes Free,
+AdwCleaner, Kaspersky Virus Removal Tool (KVRT), Sophos Scan &
+Clean (now listed by Sophos as HitmanPro on its Free Tools page),
+Microsoft Safety Scanner, and ESET Online Scanner, each explained
+in plain language as a free, on-demand scan. The one action button
+only opens the ticked tools' **official vendor download pages** in
+your default browser (exact URL allowlist in `second_opinion.py`) —
+this app never downloads, bundles, redistributes, installs, or runs
+them; you download from the vendor yourself. Run only one scan at a
+time, and do not install more than one always-on (real-time)
+antivirus; these complement, and never replace, your normal
+antivirus (keep Defender on).
 A confirmation lists every ticked category and the total first; Recycle Bin
 needs its own extra "I understand this is permanent" tickbox. Progress,
 skipped items with reasons, and a deletion log next to the .exe.

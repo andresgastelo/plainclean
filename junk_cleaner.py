@@ -657,8 +657,9 @@ GUI_SECTIONS = (
     ("Clean", "Free up space: junk files, unwanted pre-installed apps, "
               "turning off Copilot/OneDrive, and a PC check-up "
               "(prep, repair, optimize)."),
-    ("Protect", "Check for viruses, make this PC safer, block Edge, "
-                "and check updates and USB drives."),
+    ("Protect", "Check for viruses, make this PC safer, get a "
+                "second-opinion scan, block Edge, and check updates "
+                "and USB drives."),
 )
 # key -> (plain label, one-line help). No jargon in the main view.
 PLAIN_CATEGORY_LABELS = {
@@ -2074,6 +2075,87 @@ def run_gui():
     undo_hardening_btn.pack(side="left", padx=4, ipady=3)
     hardening_buttons = [apply_hardening_btn, check_hardening_btn]
     refresh_hardening()
+    # --- Protect: second-opinion scans (official links only) ---
+    # Tickboxes + one action button that only opens the vendor's
+    # official download page in the default browser. This app never
+    # downloads, bundles, installs, or runs these tools; the user
+    # downloads from the vendor themselves (see second_opinion.py,
+    # whose exact URL allowlist is enforced before opening).
+    import second_opinion as _second
+    tk.Label(protect_tab, text="Second opinion scans",
+             font=("Segoe UI", 14, "bold"), bg=GUI_COLORS["background"],
+             fg=GUI_COLORS["text"]).pack(anchor="w", padx=14,
+                                         pady=(10, 2))
+    tk.Label(protect_tab, font=("Segoe UI", 12), wraplength=800,
+             justify="left", bg=GUI_COLORS["background"],
+             fg=GUI_COLORS["muted"],
+             text=_second.INTRO).pack(anchor="w", padx=14, pady=(0, 4))
+    tk.Label(protect_tab, font=("Segoe UI", 12, "bold"),
+             wraplength=800, justify="left",
+             bg=GUI_COLORS["background"], fg=GUI_COLORS["text"],
+             text="\u26a0 " + _second.WARNINGS).pack(
+                 anchor="w", padx=14, pady=(0, 6))
+    second_frame = tk.Frame(protect_tab, relief="groove",
+                            borderwidth=1, bg=GUI_COLORS["background"])
+    second_frame.pack(fill="x", padx=14, pady=4)
+    second_vars = {}
+    for tool in _second.TOOLS:
+        row = tk.Frame(second_frame, bg=GUI_COLORS["background"])
+        row.pack(fill="x", padx=8, pady=5)
+        var = tk.BooleanVar(value=False)  # never pre-ticked
+        second_vars[tool.key] = var
+        tk.Checkbutton(
+            row, variable=var, text=tool.label, anchor="w",
+            font=("Segoe UI", 13), wraplength=760, justify="left",
+            bg=GUI_COLORS["background"], fg=GUI_COLORS["text"],
+            activebackground=GUI_COLORS["background"]).pack(
+                anchor="w")
+        tk.Label(row, font=("Segoe UI", 11), anchor="w",
+                 wraplength=760, justify="left",
+                 bg=GUI_COLORS["background"], fg=GUI_COLORS["muted"],
+                 text=f"{tool.help} ({tool.domain_note})").pack(
+                     anchor="w", padx=(28, 0))
+    def open_second_opinion_pages():
+        keys = [k for k, v in second_vars.items() if v.get()]
+        if not keys:
+            messagebox.showinfo(
+                "Nothing ticked",
+                "Tick at least one second-opinion tool first.")
+            return
+        names = "\n".join(
+            "\u2022 " + _second.TOOLS_BY_KEY[k].label + " - " +
+            _second.TOOLS_BY_KEY[k].url for k in keys)
+        if not messagebox.askyesno(
+                "Open official download page(s)?",
+                "Open these official download page(s) in your "
+                f"browser?\n\n{names}\n\nThis app will not download, "
+                "install, or run anything. You download from the "
+                "maker yourself. Run only one scan at a time, and "
+                "do not install more than one always-on antivirus."):
+            return
+        outcome = _second.open_selected(keys)
+        if outcome.refused:
+            messagebox.showwarning("No page was opened",
+                                   outcome.refused)
+            return
+        msg = (f"Opened {len(outcome.opened)} official download "
+               "page(s) in your browser. Download from the maker "
+               "yourself, then run one scan at a time.")
+        if outcome.errors:
+            msg += "\nCould not open: " + ", ".join(
+                f"{_second.TOOLS_BY_KEY[k].label} ({e})"
+                for k, e in outcome.errors.items())
+        messagebox.showinfo("Second opinion scans", msg)
+    open_second_btn = tk.Button(
+        protect_tab,
+        text="Open official download page(s) in my browser",
+        font=("Segoe UI", 14, "bold"), height=2,
+        bg=GUI_COLORS["primary_background"],
+        fg=GUI_COLORS["primary_text"],
+        activebackground=GUI_COLORS["primary_background"],
+        activeforeground=GUI_COLORS["primary_text"],
+        command=open_second_opinion_pages)
+    open_second_btn.pack(fill="x", padx=14, pady=(6, 8))
     # Edge blocking lives in Protect (see microsoft_apps.py): it
     # deletes nothing and frees no space; it changes link/default
     # behaviour, so it belongs with the safety settings, with the
