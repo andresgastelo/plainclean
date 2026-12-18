@@ -144,7 +144,7 @@ class TestOpenSelected(unittest.TestCase):
 
 class TestNoDownloadBundleOrRun(unittest.TestCase):
     def test_module_has_no_download_or_execution_code(self):
-        src = (ROOT / "second_opinion.py").read_text()
+        src = (ROOT / "second_opinion.py").read_text(encoding="utf-8")
         for forbidden in ("subprocess", "os.system", "Popen",
                           "urllib.request", "urlretrieve", "requests",
                           "socket", "shutil", "ctypes", "eval(",
@@ -153,7 +153,7 @@ class TestNoDownloadBundleOrRun(unittest.TestCase):
         self.assertIn("webbrowser.open", src)
 
     def test_gui_section_tickboxes_and_one_action_button(self):
-        gui = (ROOT / "junk_cleaner.py").read_text()
+        gui = (ROOT / "junk_cleaner.py").read_text(encoding="utf-8")
         for needle in ("Second opinion scans",
                        "import second_opinion as _second",
                        "for tool in _second.TOOLS:",

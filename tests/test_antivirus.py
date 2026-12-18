@@ -151,7 +151,7 @@ class TestFreshClam(unittest.TestCase):
         self.assertEqual(none["install_url"], "https://www.clamav.net/downloads")
     def test_config_per_user_official_mirror_only(self):
         conf = av.write_freshclam_config(self.dbdir)
-        text = conf.read_text()
+        text = conf.read_text(encoding="utf-8")
         self.assertIn("DatabaseMirror database.clamav.net", text)
         self.assertIn(str(self.dbdir.resolve()), text)
         self.assertNotIn("\nExample", text)

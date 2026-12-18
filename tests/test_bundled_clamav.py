@@ -91,7 +91,7 @@ class TestExtraction(unittest.TestCase):
         (self.src / "freshclam.exe").write_bytes(b"MZ-newer-bigger")
         r = av.ensure_bundled_clamav(source=self.src, dest=self.dest)
         self.assertEqual(r["status"], "extracted")
-        self.assertEqual((self.dest / "VERSION").read_text(), "1.6.0")
+        self.assertEqual((self.dest / "VERSION").read_text(encoding="utf-8"), "1.6.0")
 
     def test_not_bundled_is_reported_not_raised(self):
         r = av.ensure_bundled_clamav(source=self.dir / "nope", dest=self.dest)
@@ -148,7 +148,7 @@ class TestAboutAndSpec(unittest.TestCase):
             self.assertIn(needle, text)
 
     def test_spec_bundles_vendor_onefile_windowed_no_upx(self):
-        spec = (ROOT / "plainclean.spec").read_text()
+        spec = (ROOT / "plainclean.spec").read_text(encoding="utf-8")
         for needle in ('"vendor" / "clamav"', "freshclam.exe", "clamscan.exe",
                        "COPYING", "ALLOW_NO_CLAMAV", "console=False",
                        "upx=False", 'name="PlainClean"',
@@ -158,7 +158,7 @@ class TestAboutAndSpec(unittest.TestCase):
         self.assertIn('".cvd"', spec); self.assertIn("raise SystemExit", spec)
 
     def test_gui_about_dialog_and_first_run_wiring(self):
-        gui = (ROOT / "junk_cleaner.py").read_text()
+        gui = (ROOT / "junk_cleaner.py").read_text(encoding="utf-8")
         self.assertIn("About / licenses", gui)
         self.assertIn("antivirus.about_text()", gui)
         self.assertIn("antivirus.first_run_setup(force=force)", gui)
@@ -170,7 +170,7 @@ class TestAboutAndSpec(unittest.TestCase):
                     if p.suffix.lower() in (".exe", ".dll", ".msi", ".zip",
                                             ".cvd", ".cld")]
         self.assertEqual(binaries, [])
-        self.assertIn("vendor/clamav/*", (ROOT / ".gitignore").read_text())
+        self.assertIn("vendor/clamav/*", (ROOT / ".gitignore").read_text(encoding="utf-8"))
 
 if __name__ == "__main__":
     unittest.main()

@@ -42,7 +42,7 @@ def test_apply_requires_exact_confirmation(tmp_path):
     assert apply_category(c, log, confirm=lambda _p: "yes") == (0, 0)
     assert f.exists()
     assert apply_category(c, log, confirm=lambda _p: "user_temp") == (1, 100)
-    assert not f.exists() and "DELETED" in log.read_text()
+    assert not f.exists() and "DELETED" in log.read_text(encoding="utf-8")
 
 def test_thumb_cache_filter(tmp_path):
     make(tmp_path / "Explorer/thumbcache_32.db")
@@ -134,7 +134,7 @@ def test_checkbox_gui_logic(tmp_path):
                           progress=lambda i,n,m: seen.append(m), empty_bin=lambda: True)
     assert not f1.exists() and f2.exists()
     assert res["user_temp"]["deleted"] == 1 and res["recycle_bin"]["emptied"] is True
-    assert seen and "EMPTIED" in log.read_text()
+    assert seen and "EMPTIED" in log.read_text(encoding="utf-8")
     # nothing ticked = nothing erased
     assert jc.erase_ticked(cats, set(), log, home=tmp_path, empty_bin=lambda: True) == {}
     assert f2.exists()
@@ -242,7 +242,7 @@ def test_restore_point_gates_erase(tmp_path):
                           create_restore=lambda: (order.append(1), fail())[1])
     assert not f.exists() and len(order) == 2
     assert res["_restore_point_after"]["ok"] is False
-    assert "SKIPPED_BY_USER_CHOICE" in log.read_text()
+    assert "SKIPPED_BY_USER_CHOICE" in log.read_text(encoding="utf-8")
     # success path both
     f2 = make(tmp_path/"Temp/b.tmp")
     cats = [jc.scan_category(jc.Category("user_temp","User temp files",

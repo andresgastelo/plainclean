@@ -19,7 +19,7 @@ import trust
 import updater
 
 ROOT = Path(__file__).resolve().parent.parent
-GUI_SRC = (ROOT / "junk_cleaner.py").read_text()
+GUI_SRC = (ROOT / "junk_cleaner.py").read_text(encoding="utf-8")
 
 
 class TestRename(unittest.TestCase):
@@ -35,9 +35,9 @@ class TestRename(unittest.TestCase):
             "plainclean/main/bloatware_db.json")
         self.assertTrue((ROOT / "plainclean.spec").is_file())
         self.assertTrue((ROOT / "installer" / "PlainClean.iss").is_file())
-        spec = (ROOT / "plainclean.spec").read_text()
+        spec = (ROOT / "plainclean.spec").read_text(encoding="utf-8")
         self.assertIn('name="PlainClean"', spec)
-        workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text()
+        workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
         self.assertIn("PlainClean.exe", workflow)
         self.assertIn("plainclean.spec", workflow)
 
@@ -49,7 +49,7 @@ class TestRename(unittest.TestCase):
                      "gui.py", "updater.py", "plainclean.spec",
                      "installer/PlainClean.iss", "installer/install.ps1",
                      ".github/workflows/release.yml"):
-            text = (ROOT / name).read_text()
+            text = (ROOT / name).read_text(encoding="utf-8")
             self.assertNotIn("PC Junk Cleaner", text, name)
             self.assertNotIn("PC-Junk-Cleaner", text, name)
             self.assertNotIn("pc-junk-cleaner", text, name)
@@ -57,9 +57,9 @@ class TestRename(unittest.TestCase):
     def test_independent_note_everywhere(self):
         for text in (jc.TRADEMARK_DISCLAIMER, antivirus.TRADEMARK_DISCLAIMER,
                      antivirus.about_text(), trust.onboarding_text(),
-                     (ROOT / "README.md").read_text(),
-                     (ROOT / "INSTALL.md").read_text(),
-                     (ROOT / "THIRD_PARTY_NOTICES.md").read_text()):
+                     (ROOT / "README.md").read_text(encoding="utf-8"),
+                     (ROOT / "INSTALL.md").read_text(encoding="utf-8"),
+                     (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")):
             self.assertIn("independent open-source", text.lower())
             self.assertNotIn("Procter", text)
 

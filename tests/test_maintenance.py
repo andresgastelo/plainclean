@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import maintenance as m
 
 ROOT = Path(__file__).resolve().parent.parent
-GUI_SRC = (ROOT / "junk_cleaner.py").read_text()
+GUI_SRC = (ROOT / "junk_cleaner.py").read_text(encoding="utf-8")
 WHEN = datetime(2026, 12, 17, 20, 38, 0)
 
 

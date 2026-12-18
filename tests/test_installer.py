@@ -4,10 +4,10 @@ from urllib.parse import urlparse
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 ROOT = Path(__file__).resolve().parent.parent
-ISS = (ROOT / "installer" / "PlainClean.iss").read_text()
-PS1 = (ROOT / "installer" / "install.ps1").read_text()
-NOTICES = (ROOT / "THIRD_PARTY_NOTICES.md").read_text()
-INSTALL = (ROOT / "INSTALL.md").read_text()
+ISS = (ROOT / "installer" / "PlainClean.iss").read_text(encoding="utf-8")
+PS1 = (ROOT / "installer" / "install.ps1").read_text(encoding="utf-8")
+NOTICES = (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
+INSTALL = (ROOT / "INSTALL.md").read_text(encoding="utf-8")
 
 ALLOWED_HOSTS = {"clamav.net", "www.clamav.net", "docs.clamav.net",
                  "database.clamav.net", "github.com", "www.gnu.org"}

@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import hardening as h
 
 ROOT = Path(__file__).resolve().parent.parent
-GUI_SRC = (ROOT / "junk_cleaner.py").read_text()
+GUI_SRC = (ROOT / "junk_cleaner.py").read_text(encoding="utf-8")
 
 EXPECTED_KEYS = [
     "defender_tamper", "defender_cloud", "firewall", "uac",
