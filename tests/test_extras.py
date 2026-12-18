@@ -2,15 +2,17 @@ import hashlib, io, json, sys, zipfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import extras
-from antivirus import SignatureDB, EICAR
+from antivirus import SignatureDB
+
+SYNTHETIC = b"PLAINCLEAN-SYNTHETIC-TEST-PAYLOAD-not-malware-0123456789"  # CI-safe, no EICAR on disk
 
 def test_archive_scan_and_bomb_guard(tmp_path=None):
     import tempfile
     d = Path(tempfile.mkdtemp())
     z = d / "a.zip"
     with zipfile.ZipFile(z, "w") as f:
-        f.writestr("eicar.txt", EICAR); f.writestr("ok.txt", b"hello")
-    db = SignatureDB(); db.add_hash(hashlib.sha256(EICAR).hexdigest(), "EICAR")
+        f.writestr("synthetic.txt", SYNTHETIC); f.writestr("ok.txt", b"hello")
+    db = SignatureDB(); db.add_hash(hashlib.sha256(SYNTHETIC).hexdigest(), "Synthetic.Test")
     res = extras.scan_archive(z, db=db)
     assert any(r["verdict"] == "malicious" for r in res)
     bomb = d / "bomb.zip"

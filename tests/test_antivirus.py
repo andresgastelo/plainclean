@@ -3,6 +3,16 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import antivirus as av
 
+# Synthetic payload for CI: writing the real EICAR string to disk makes
+# Defender on GitHub Windows runners quarantine the fixture mid-test.
+# Detection logic is exercised via a custom hash signature instead;
+# the EICAR hash itself is asserted in-memory only (never written).
+SYNTHETIC = b"PLAINCLEAN-SYNTHETIC-TEST-PAYLOAD-not-malware-0123456789"
+def synthetic_db():
+    db = av.SignatureDB()
+    db.add_hash(hashlib.sha256(SYNTHETIC).hexdigest(), "Synthetic.Test")
+    return db
+
 def make_cvd(members):
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:gz") as tar:
@@ -19,10 +29,13 @@ class TestAntivirus(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory(); self.dir = Path(self.tmp.name)
     def tearDown(self): self.tmp.cleanup()
 
-    def test_eicar_detected(self):
-        f = self.dir / "eicar.txt"; f.write_bytes(av.EICAR)
-        v = av.scan_file(f, db=av.load_databases(self.dir))
+    def test_synthetic_detected_and_eicar_hash_known(self):
+        f = self.dir / "synthetic.txt"; f.write_bytes(SYNTHETIC)
+        v = av.scan_file(f, db=synthetic_db())
         self.assertEqual(v.verdict, "malicious")
+        # EICAR signature present in default DB, checked in memory only:
+        db = av.load_databases(self.dir)
+        self.assertIn(hashlib.sha256(av.EICAR).hexdigest(), db.hashes)
 
     def test_clean_file(self):
         f = self.dir / "notes.txt"; f.write_text("hello world, grocery list")
@@ -68,7 +81,7 @@ class TestAntivirus(unittest.TestCase):
         self.assertGreater(av.entropy(bytes(range(256)) * 4), 7.9)
 
     def test_quarantine_and_restore(self):
-        f = self.dir / "eicar.txt"; f.write_bytes(av.EICAR)
+        f = self.dir / "synthetic.txt"; f.write_bytes(SYNTHETIC)
         q = av.quarantine(f, self.dir / "quar")
         self.assertFalse(f.exists()); self.assertTrue(q.exists())
         back = av.restore_quarantined(q)
@@ -86,14 +99,14 @@ class TestClaudeAudit(unittest.TestCase):
         db = av.load_databases(self.dir)
         self.assertFalse(db.protection_available); self.assertTrue(db.errors)
     def test_claude_quarantine_toctou_and_xor(self):
-        f = self.dir / "eicar.txt"; f.write_bytes(av.EICAR)
+        f = self.dir / "synthetic.txt"; f.write_bytes(SYNTHETIC)
         with self.assertRaises(ValueError):
             av.quarantine(f, self.dir/"q", expected_sha256="0"*64)
         self.assertTrue(f.exists())
-        q = av.quarantine(f, self.dir/"q", expected_sha256=hashlib.sha256(av.EICAR).hexdigest())
+        q = av.quarantine(f, self.dir/"q", expected_sha256=hashlib.sha256(SYNTHETIC).hexdigest())
         self.assertRegex(q.name, r"^[0-9a-f]{32}\.quar$")
-        self.assertNotIn(av.EICAR, q.read_bytes())
-        back = av.restore_quarantined(q); self.assertEqual(back.read_bytes(), av.EICAR)
+        self.assertNotIn(SYNTHETIC, q.read_bytes())
+        back = av.restore_quarantined(q); self.assertEqual(back.read_bytes(), SYNTHETIC)
     def test_claude_restore_refuses_overwrite_and_bad_id(self):
         f = self.dir / "a.txt"; f.write_bytes(b"hello")
         q = av.quarantine(f, self.dir/"q")
@@ -191,18 +204,18 @@ class TestFreshClam(unittest.TestCase):
         tools = av.find_clamav_tools(which=lambda n: None, candidate_dirs=[bindir])
         (self.dbdir / "daily.cvd").write_bytes(
             make_cvd({"daily.hdb": f"{hashlib.md5(b'x').hexdigest()}:1:F\n"}))
-        target = self.dir / "eicar.txt"; target.write_bytes(av.EICAR)
+        target = self.dir / "synthetic.txt"; target.write_bytes(SYNTHETIC)
         def infected(cmd, **kw):
             self.assertIn("--", cmd)
             return sp.CompletedProcess(cmd, 1, stdout=(
-                f"{target}: Eicar-Test-Signature FOUND\n"
+                f"{target}: Synthetic.Test FOUND\n"
                 "----------- SCAN SUMMARY -----------\n"
                 "Scanned files: 1\nInfected files: 1\nTotal errors: 0\n"), stderr="")
         results, meta = av.clamscan_paths([target], directory=self.dbdir,
                                           runner=infected, tools=tools)
         self.assertEqual(meta["status"], "infected")
         self.assertEqual(results[0].verdict, "malicious")
-        self.assertEqual(results[0].sha256, hashlib.sha256(av.EICAR).hexdigest())
+        self.assertEqual(results[0].sha256, hashlib.sha256(SYNTHETIC).hexdigest())
         def clean(cmd, **kw):
             return sp.CompletedProcess(cmd, 0, stdout=
                 "Scanned files: 5\nInfected files: 0\nTotal errors: 0\n", stderr="")

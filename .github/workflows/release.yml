@@ -29,10 +29,31 @@ jobs:
       - name: Run tests
         run: python -m unittest discover -s tests -v
 
-      - name: Build exe (PyInstaller)
+      - name: Fetch official ClamAV (pinned, hash-verified, GPL notices kept)
+        shell: pwsh
+        run: |
+          $ver = "1.5.5"
+          $zip = "clamav-$ver.win.x64.zip"
+          $url = "https://www.clamav.net/downloads/production/$zip"
+          $expected = "90169f5e551010bfbd0208b50d9b2fa8988ef396cccbd46b0cc8cae03e22a4a4"
+          Invoke-WebRequest $url -OutFile $zip
+          $actual = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          if ($actual -ne $expected) { throw "ClamAV zip hash mismatch: $actual" }
+          Expand-Archive $zip -DestinationPath clamav-extract
+          $fresh = Get-ChildItem clamav-extract -Recurse -Filter freshclam.exe | Select-Object -First 1
+          if (-not $fresh) { throw "freshclam.exe not found in ClamAV zip" }
+          $src = $fresh.Directory
+          New-Item -ItemType Directory -Force vendor\clamav | Out-Null
+          Copy-Item "$($src.FullName)\*" vendor\clamav -Recurse -Force
+          # libclamunrar is non-OSS freeware: never ship it (SIGNING.md)
+          Get-ChildItem vendor\clamav -Recurse -Filter "libclamunrar*" | Remove-Item -Force
+          if (-not (Test-Path vendor\clamav\freshclam.exe)) { throw "freshclam.exe missing after extract" }
+          if (-not (Test-Path vendor\clamav\clamscan.exe)) { throw "clamscan.exe missing after extract" }
+          "CLAMAV_VERSION=$ver" | Out-File -Append -Encoding ascii $env:GITHUB_ENV
+
+      - name: Build exe (PyInstaller, bundled ClamAV required)
         run: |
           python -m pip install --upgrade pip pyinstaller
-          $env:ALLOW_NO_CLAMAV = "1"  # CI has no vendor/clamav; release exe must be built with vendor present or labelled cleaner-only
           pyinstaller plainclean.spec
           $env:ONEDIR = "1"; pyinstaller plainclean.spec  # one-folder build (fewer FP heuristics)
           Compress-Archive dist\PlainClean\* dist\PlainClean-onedir.zip
@@ -70,8 +91,11 @@ jobs:
       - name: SHA256 checksums
         shell: pwsh
         run: |
-          $hash = (Get-FileHash dist\PlainClean.exe -Algorithm SHA256).Hash.ToLower()
-          "$hash  PlainClean.exe" | Out-File -Encoding ascii dist\SHA256SUMS.txt
+          $lines = foreach ($f in "PlainClean.exe", "PlainClean-onedir.zip") {
+            $hash = (Get-FileHash "dist\$f" -Algorithm SHA256).Hash.ToLower()
+            "$hash  $f"
+          }
+          $lines | Out-File -Encoding ascii dist\SHA256SUMS.txt
           Get-Content dist\SHA256SUMS.txt
 
       - name: Update manifest (unsigned until offline Ed25519 signing)
@@ -98,7 +122,7 @@ jobs:
           $notes = if ($env:SIGNED -eq 'true') {
             "Free code signing provided by SignPath.io, certificate by SignPath Foundation. Verify: SHA256SUMS.txt + Authenticode + attestation."
           } else {
-            "UNSIGNED personal open-source build (no paid certificate; see SIGNING.md). SmartScreen may warn: More info > Run anyway only if SHA256SUMS.txt matches and you trust the source. Verify checksum + build attestation."
+            "UNSIGNED personal open-source build (no paid certificate; see SIGNING.md). Bundles unmodified ClamAV $env:CLAMAV_VERSION (GPLv2, Cisco Talos; source: https://github.com/Cisco-Talos/clamav). SmartScreen may warn: More info > Run anyway only if SHA256SUMS.txt matches and you trust the source. Verify checksum + build attestation (gh attestation verify). Second-opinion scanner/cleaner, not a Defender replacement."
           }
           gh release create $env:GITHUB_REF_NAME `
             dist\PlainClean.exe dist\PlainClean-onedir.zip dist\SHA256SUMS.txt dist\manifest.json `

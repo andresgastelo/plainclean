@@ -1,0 +1,23 @@
+# CI: required status check for branch protection on main.
+# Tests use synthetic payloads only (no EICAR written to disk), so
+# Defender on Windows runners cannot quarantine fixtures mid-test.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run tests
+        run: python -m unittest discover -s tests -v

@@ -9,11 +9,23 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
-<!-- Add future changes here under Added / Changed / Deprecated / Removed /
-     Fixed / Security, newest first. When a release is cut, rename this
-     section to the version and date, then start a fresh Unreleased section. -->
+## [0.2.0] - 2026-12-17
+
+First public GitHub Release. UNSIGNED build (no paid certificate;
+free SignPath Foundation signing is being pursued — see SIGNING.md).
+Ships SHA256SUMS.txt, build provenance attestation, and manifest.json.
 
 ### Added
+
+- CI workflow (`.github/workflows/ci.yml`, Windows) as the required
+  status check for branch protection on `main`.
+- Release workflow now fetches the official ClamAV portable zip
+  (pinned version + SHA-256 verified, `libclamunrar*` excluded) so the
+  released exe bundles the antivirus engine; checksums cover both the
+  one-file exe and the one-folder zip.
+- Offline Ed25519 keygen hardening: refuses to overwrite an existing
+  private key, writes the public key to `manifest-signing-key.pub`,
+  documented Percy-only offline steps in SIGNING.md.
 
 ### Changed
 
@@ -23,6 +35,11 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
   legacy data folders still honoured.
 
 ### Fixed
+
+- CI tests no longer write the EICAR test string to disk (Defender on
+  GitHub Windows runners quarantined fixtures); synthetic payloads with
+  custom hash signatures exercise the same detection/quarantine paths,
+  and the EICAR hash is asserted in memory only.
 
 ### Security
 
