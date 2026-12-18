@@ -108,6 +108,7 @@ exe = EXE(
     [] if ONEDIR else a.datas,
     [],
     name="PlainClean",
+    version="version_info.txt",  # ProductName/version metadata (SignPath artifact config)
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

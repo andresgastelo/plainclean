@@ -241,3 +241,33 @@ confirmation + a restore point first; Appx removal is per-user,
 desktop programs only via quiet/msiexec uninstallers. The database
 auto-updates on open when stale (>7 days) from this repo's raw file,
 host-allowlisted and Ed25519-signed once the manifest key is embedded.
+
+## Privacy
+No telemetry, no accounts, no uploads. The complete list of network
+activity (ClamAV signature downloads, bloatware-definition update,
+update check, second-opinion vendor pages) is in
+[PRIVACY.md](PRIVACY.md).
+
+## Uninstall
+PlainClean is portable: delete `PlainClean.exe` (or the one-folder
+build folder) and delete `%LOCALAPPDATA%\PlainClean\` to remove its
+database, quarantine, logs, and settings. Reports in
+`Documents\PlainClean-Reports` are yours to keep or delete. If you
+used the installer build, use its uninstaller, then remove the same
+`%LOCALAPPDATA%\PlainClean\` folder. Undo any Clean/Protect settings
+changes from inside the app before deleting it.
+
+## Code signing policy
+Release builds are currently **unsigned** (personal open-source
+project, no paid certificate — see [SIGNING.md](SIGNING.md)); verify
+`SHA256SUMS.txt` and the GitHub build attestation before running.
+Free code signing provided by SignPath.io, certificate by SignPath
+Foundation — an application to the SignPath Foundation free OSS
+program is being prepared; until it is approved, no release is signed
+and this sentence describes the intended arrangement, not a current
+certificate. Only release artifacts built by GitHub Actions from this
+repository would be submitted for signing; locally built binaries are
+never signed. Bundled upstream ClamAV binaries are not signed with
+this project's certificate.
+- Authors / Reviewers / Approvers: [@andresgastelo](https://github.com/andresgastelo) (sole maintainer)
+- Privacy policy: [PRIVACY.md](PRIVACY.md)
