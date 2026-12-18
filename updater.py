@@ -125,10 +125,13 @@ def verify_checksum(path: Path, sums_text: str) -> bool:
     return False
 
 
-def verify_authenticode(path: Path, runner=None) -> bool:
-    """Windows-only: signature must be Valid (+ expected publisher if set)."""
+def verify_authenticode_detailed(path: Path, runner=None) -> dict:
+    """Signature status for the transparency UI. status is the raw
+    Authenticode status (Valid/NotSigned/HashMismatch/...), or
+    'Unverifiable' off Windows / on error. Never guessed."""
     if sys.platform != "win32" and runner is None:
-        return False  # cannot verify off Windows -> fail closed
+        return {"valid": False, "status": "Unverifiable",
+                "subject": "", "reason": "Authenticode can only be checked on Windows"}
     script = (
         "$s = Get-AuthenticodeSignature -LiteralPath $args[0]; "
         "Write-Output $s.Status; "
@@ -139,16 +142,25 @@ def verify_authenticode(path: Path, runner=None) -> bool:
     try:
         result = run(["powershell", "-NoProfile", "-NonInteractive",
                       "-Command", script, str(path)])
-    except Exception:
-        return False
+    except Exception as e:
+        return {"valid": False, "status": "Unverifiable", "subject": "",
+                "reason": f"signature check failed: {e}"}
     lines = [ln.strip() for ln in (result.stdout or "").splitlines() if ln.strip()]
-    if not lines or lines[0] != "Valid":
-        return False
-    if EXPECTED_PUBLISHER_SUBJECT:
-        subject = lines[1] if len(lines) > 1 else ""
-        if subject.strip().lower() != EXPECTED_PUBLISHER_SUBJECT.strip().lower():
-            return False  # exact subject pin, not substring (Claude audit)
-    return True
+    status = lines[0] if lines else "Unverifiable"
+    subject = lines[1] if len(lines) > 1 else ""
+    if status != "Valid":
+        return {"valid": False, "status": status, "subject": subject,
+                "reason": f"signature status is {status}, not Valid"}
+    if EXPECTED_PUBLISHER_SUBJECT and \
+            subject.strip().lower() != EXPECTED_PUBLISHER_SUBJECT.strip().lower():
+        return {"valid": False, "status": status, "subject": subject,
+                "reason": "signer does not match the expected publisher"}
+    return {"valid": True, "status": status, "subject": subject, "reason": ""}
+
+
+def verify_authenticode(path: Path, runner=None) -> bool:
+    """Windows-only: signature must be Valid (+ expected publisher if set)."""
+    return verify_authenticode_detailed(path, runner=runner)["valid"]
 
 
 def verify_manifest(manifest_bytes: bytes, sig_hex: str,
@@ -258,3 +270,105 @@ def launch_verified_update(path: Path) -> bool:
         return False
     subprocess.Popen([str(path)], close_fds=True)
     return True
+
+# --- Update transparency (ChatGPT gap 3) ---
+def update_status(opener=None) -> dict:
+    """Installed vs latest, for display. States are explicit:
+    not_configured | check_failed | up_to_date | update_available |
+    release_unusable. A failed check is never shown as up-to-date."""
+    base = {"installed_version": APP_VERSION, "latest_version": None,
+            "state": "check_failed", "signature_status": "not checked yet",
+            "manifest_required": bool(MANIFEST_PUBLIC_KEY_HEX),
+            "info": None,
+            "message": "Could not check for updates (offline or no "
+                       "release published). Your installed version "
+                       "keeps working; nothing was downloaded."}
+    if not is_configured():
+        base.update(state="not_configured",
+                    message="App updates are not configured in this build.")
+        return base
+    url = _API.format(owner=GITHUB_OWNER, repo=GITHUB_REPO)
+    req = urllib.request.Request(url, headers={
+        "Accept": "application/vnd.github+json",
+        "User-Agent": f"pc-junk-cleaner-antivirus/{APP_VERSION}"})
+    try:
+        open_fn = opener or urllib.request.urlopen
+        with open_fn(req, timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except Exception:
+        return base
+    tag = str(data.get("tag_name", "")).lstrip("vV")
+    if not tag:
+        return base
+    base["latest_version"] = tag
+    if not is_newer(tag):
+        base.update(state="up_to_date",
+                    message=f"You have the latest version ({APP_VERSION}).")
+        return base
+    info = check_for_update(opener=opener)
+    if info is None:
+        base.update(state="release_unusable",
+                    message=f"Version {tag} exists but its release is "
+                            "missing required verification files, so it "
+                            "will not be offered. Hard stop.")
+        return base
+    base.update(state="update_available", info=info,
+                message=f"Update available: {APP_VERSION} -> {tag}. "
+                        "It will only be offered after checksum and "
+                        "signature verification pass.")
+    return base
+
+def update_status_text(st) -> str:
+    latest = st.get("latest_version") or "unknown (check failed)"
+    return (f"Installed version: {st['installed_version']}\n"
+            f"Latest version: {latest}\n"
+            f"Signature status: {st['signature_status']}\n"
+            f"Signed manifest required: "
+            f"{'yes' if st['manifest_required'] else 'not yet activated'}\n"
+            f"{st['message']}")
+
+def download_and_verify_report(info, dest_dir, opener=None, runner=None):
+    """Like download_and_verify but returns (path|None, report).
+    On ANY verification failure: hard stop - file deleted, report
+    state='verification_failed', and the update must not be run."""
+    report = {"state": "verification_failed", "installed_version": APP_VERSION,
+              "latest_version": info.version, "checksum": "not checked",
+              "signature_status": "not checked", "signer": "",
+              "manifest": "not required" if not MANIFEST_PUBLIC_KEY_HEX else "not checked",
+              "checks": {"manifest_sig": "not_checked",
+                         "authenticode": "not_checked",
+                         "sha256": "not_checked", "version_ok": "pass"},
+              "message": ""}
+    # Pre-check hosts so failure reason is explicit, not silent.
+    urls = [info.download_url, info.checksum_url]
+    if MANIFEST_PUBLIC_KEY_HEX:
+        urls += [info.manifest_url, info.manifest_sig_url]
+    for u in urls:
+        host = urllib.parse.urlparse(u).hostname or ""
+        if host not in ("github.com", "objects.githubusercontent.com",
+                        "release-assets.githubusercontent.com"):
+            report["message"] = (f"BLOCKED: update host {host or '(none)'} "
+                                 "is not an official GitHub release host. "
+                                 "Nothing was downloaded or run.")
+            return None, report
+    path = download_and_verify(info, dest_dir, opener=opener, runner=runner)
+    if path is None:
+        report["checks"].update(sha256="fail", authenticode="fail",
+            manifest_sig="fail" if MANIFEST_PUBLIC_KEY_HEX else "not_checked")
+        report.update(checksum="failed or download failed",
+                      signature_status="failed, unsigned, or unverifiable",
+                      manifest="failed" if MANIFEST_PUBLIC_KEY_HEX else report["manifest"],
+                      message="BLOCKED: update verification failed. The "
+                              "downloaded file was deleted and will NOT "
+                              "be run. Your installed version is unchanged.")
+        return None, report
+    sig = verify_authenticode_detailed(path, runner=runner)
+    report["checks"].update(sha256="pass", authenticode="pass",
+        manifest_sig="pass" if MANIFEST_PUBLIC_KEY_HEX else "not_checked")
+    report.update(state="verified", checksum="SHA-256 match",
+                  signature_status=sig["status"], signer=sig["subject"],
+                  manifest="verified" if MANIFEST_PUBLIC_KEY_HEX else report["manifest"],
+                  message=f"Verified update {info.version}: checksum and "
+                          "signature passed. It will not run until you "
+                          "explicitly launch it.")
+    return path, report

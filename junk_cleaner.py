@@ -660,6 +660,16 @@ def run_gui():
         relief="groove", borderwidth=1, padx=10, pady=6,
         text="Protection status: checking engine and virus definitions…")
     status_panel.pack(fill="x", padx=14, pady=4)
+    # ChatGPT gap 1: admin-privilege transparency, always visible.
+    try:
+        import trust as _trust
+        _priv = _trust.privilege_status()
+        _priv_text = ("🔐 " + _priv["headline"])
+    except Exception:
+        _priv_text = "🔐 Privilege level unknown; designed for standard user."
+    privilege_label = tk.Label(root, wraplength=760, justify="left",
+                               text=_priv_text)
+    privilege_label.pack(fill="x", padx=14, pady=1)
     def refresh_status_panel():
         def work():
             try:
@@ -811,7 +821,8 @@ def run_gui():
                     done_q = 0
                     for r in mal:
                         try:
-                            antivirus.quarantine(r.path, expected_sha256=r.sha256 or None)
+                            antivirus.quarantine(r.path, expected_sha256=r.sha256 or None,
+                                reason='; '.join(r.findings) or r.verdict)
                             done_q += 1
                         except Exception as e:
                             lines.append(f"Quarantine refused: {r.path}: {e}")
@@ -922,6 +933,151 @@ def run_gui():
         tk.Button(btns, text="Close", command=win.destroy).pack(side="left", padx=6)
     tk.Button(av_frame, text="Pre-installed bloatware",
               command=show_bloatware).pack(side="left", padx=4)
+    # --- ChatGPT gaps: quarantine recovery / update transparency /
+    # Trust & Safety onboarding / admin transparency ---
+    trust_frame = tk.Frame(root); trust_frame.pack(pady=2)
+    def show_text_window(title, text, geometry="680x560"):
+        win = tk.Toplevel(root); win.title(title); win.geometry(geometry)
+        txt = tk.Text(win, wrap="word"); txt.pack(fill="both", expand=True, padx=10, pady=10)
+        txt.insert("1.0", text); txt.config(state="disabled")
+        tk.Button(win, text="Close", command=win.destroy).pack(pady=(0, 10))
+        return win
+    def show_privilege():
+        import trust
+        show_text_window("Administrator rights - transparency",
+                         trust.privilege_status_text())
+    def show_onboarding(mark_seen=True):
+        import trust
+        win = tk.Toplevel(root); win.title(trust.ONBOARDING_TITLE)
+        win.geometry("680x600"); win.transient(root); win.grab_set()
+        txt = tk.Text(win, wrap="word"); txt.pack(fill="both", expand=True, padx=10, pady=10)
+        txt.insert("1.0", trust.onboarding_text()); txt.config(state="disabled")
+        def understood():
+            if mark_seen:
+                try: trust.mark_onboarding_seen()
+                except Exception: pass
+            win.destroy()
+        tk.Button(win, text="I understand", font=("Segoe UI", 11, "bold"),
+                  command=understood).pack(pady=(0, 10))
+        win.protocol("WM_DELETE_WINDOW", understood)
+    def show_quarantine():
+        win = tk.Toplevel(root); win.title("Quarantine recovery")
+        win.geometry("760x560")
+        tk.Label(win, wraplength=720, justify="left", text=
+            "Quarantined files are kept here, never auto-deleted. "
+            "Restore puts a file back at its original path (refused if "
+            "something already exists there). Only restore files you "
+            "recognise and trust.").pack(padx=10, pady=8)
+        frame = tk.Frame(win); frame.pack(fill="both", expand=True, padx=10)
+        status_q = tk.Label(win, text="Loading quarantine…"); status_q.pack(pady=4)
+        vars_q, entries_q = {}, []
+        def fill():
+            for w in frame.winfo_children(): w.destroy()
+            vars_q.clear(); entries_q.clear()
+            try:
+                import antivirus
+                found = antivirus.list_quarantine()
+            except Exception as e:
+                status_q.config(text=f"Could not read quarantine: {e}"); return
+            entries_q.extend(found)
+            if not found:
+                status_q.config(text="Quarantine is empty.")
+            for e in found:
+                row = tk.Frame(frame); row.pack(fill="x", pady=2)
+                v = tk.BooleanVar(value=False); vars_q[e["id"]] = v
+                cb = tk.Checkbutton(row, variable=v)
+                if not e["valid"]: cb.config(state="disabled")
+                cb.pack(side="left")
+                label = (f"{e['original'] or '(unknown path)'}\n"
+                         f"    {e['quarantined_at'] or 'time unknown'} - "
+                         f"{e['reason'] or e['problem']}")
+                tk.Label(row, anchor="w", justify="left", text=label).pack(side="left")
+            if found:
+                status_q.config(text=f"{sum(e['valid'] for e in found)} restorable, "
+                    f"{sum(not e['valid'] for e in found)} invalid/kept for record.")
+        def do_restore():
+            ticked = [e for e in entries_q if e["valid"] and vars_q[e["id"]].get()]
+            if not ticked:
+                messagebox.showinfo("Quarantine", "Nothing ticked."); return
+            names = "\n".join("• " + e["original"] for e in ticked)
+            if not messagebox.askyesno("Restore quarantined files?",
+                    f"Restore {len(ticked)} file(s) to their original "
+                    f"paths?\n\n{names}\n\nOnly restore files you "
+                    "recognise and trust."):
+                return
+            import antivirus
+            done, failed = [], []
+            for e in ticked:
+                try:
+                    done.append(str(antivirus.restore_quarantined(e["quar_path"])))
+                except Exception as ex:
+                    failed.append(f"{e['original']}: {ex}")
+            msg = f"Restored: {len(done)}" + ("\n" + "\n".join(done) if done else "")
+            if failed: msg += "\nRefused:\n" + "\n".join(failed)
+            messagebox.showinfo("Quarantine recovery", msg); fill()
+        btns = tk.Frame(win); btns.pack(pady=8)
+        tk.Button(btns, text="Restore ticked files", command=do_restore,
+                  font=("Segoe UI", 11, "bold")).pack(side="left", padx=6)
+        tk.Button(btns, text="Refresh", command=fill).pack(side="left", padx=6)
+        tk.Button(btns, text="Close", command=win.destroy).pack(side="left", padx=6)
+        fill()
+    def check_app_update():
+        def work():
+            try:
+                import updater
+                st = updater.update_status()
+                text = updater.update_status_text(st)
+                info = st.get("info")
+            except Exception as e:
+                root.after(0, lambda: messagebox.showwarning(
+                    "App updates", f"Update check failed: {e}\nNothing was downloaded."))
+                return
+            def offer():
+                if not info:
+                    messagebox.showinfo("App updates", text); return
+                if not messagebox.askyesno("App updates", text +
+                        "\n\nDownload and verify this update now? "
+                        "It will not run automatically."):
+                    return
+                def dl():
+                    import updater
+                    from pathlib import Path as _P
+                    dest = _P.home() / "Downloads" / "pc-junk-cleaner-antivirus-update"
+                    path, report = updater.download_and_verify_report(info, dest)
+                    def done():
+                        if path is None:
+                            # Hard stop: failed verification, never run.
+                            messagebox.showerror("Update BLOCKED",
+                                updater.update_status_text(
+                                    {**st, "signature_status": report["signature_status"],
+                                     "message": report["message"]}))
+                            return
+                        if messagebox.askyesno("Update verified",
+                                report["message"] + f"\n\nSaved to {path}\n"
+                                "Launch it now?"):
+                            if not updater.launch_verified_update(path):
+                                messagebox.showerror("Update BLOCKED",
+                                    "Launch refused: signature re-verification "
+                                    "failed. The update will not be run.")
+                    root.after(0, done)
+                threading.Thread(target=dl, daemon=True).start()
+            root.after(0, offer)
+        threading.Thread(target=work, daemon=True).start()
+    tk.Button(trust_frame, text="Quarantine recovery",
+              command=show_quarantine).pack(side="left", padx=4)
+    tk.Button(trust_frame, text="Check for app updates",
+              command=check_app_update).pack(side="left", padx=4)
+    tk.Button(trust_frame, text="Trust & Safety",
+              command=lambda: show_onboarding(mark_seen=False)).pack(side="left", padx=4)
+    tk.Button(trust_frame, text="Why admin rights?",
+              command=show_privilege).pack(side="left", padx=4)
+    # First-run onboarding (once per onboarding version).
+    try:
+        import trust as _t
+        if _t.should_show_onboarding():
+            root.after(400, show_onboarding)
+    except Exception:
+        pass
     refresh_status_panel()
     av_update()  # update-on-open via FreshClam if DB stale (>24h), fail-closed
     threading.Thread(target=lambda: __import__('bloatware').update_db(),

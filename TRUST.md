@@ -32,3 +32,19 @@ protected" (fully_protected is hard-coded False).
 ## Repair
 GUI "Repair / reinstall" re-extracts bundled ClamAV, rewrites the
 FreshClam config, drops stale caches; quarantine + DB are kept.
+
+## ChatGPT gaps implemented (2026-12-17)
+- **Admin-privilege transparency:** always-visible privilege label
+  (standard user recommended; elevated flagged as unnecessary) plus
+  "Why admin rights?" window listing every operation's privilege.
+  Never password/service/Defender changes.
+- **Quarantine recovery view:** persistent list from disk with
+  original path, reason, timestamp; tick + confirm to restore;
+  corrupt entries shown invalid, never hidden or restorable.
+- **Update transparency:** "Check for app updates" shows installed
+  vs latest version and signature status. Failed checksum/signature/
+  manifest/host verification is a hard stop: file deleted, BLOCKED
+  dialog, never run. Failed check is never shown as up-to-date.
+- **Trust & Safety onboarding:** first-run screen (once per version)
+  covering positioning, no auto-delete, admin, verifiable updates,
+  privacy, honest limits; reopenable via "Trust & Safety" button.

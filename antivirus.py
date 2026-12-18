@@ -928,7 +928,7 @@ QUAR_HEADER = b"PCJCQUAR1\x00"
 def _xor(data, key=0xA5):
     return bytes(b ^ key for b in data)
 
-def quarantine(path, qdir=None, expected_sha256=None):
+def quarantine(path, qdir=None, expected_sha256=None, reason=""):
     """Claude C3/H2/H3: re-validate (lstat, reparse, hash) at quarantine time,
     copy+XOR-wrap+verify first, only then remove original. System paths are
     report-only, never quarantined."""
@@ -955,10 +955,50 @@ def quarantine(path, qdir=None, expected_sha256=None):
     if hashlib.sha256(_xor(wrapped[len(QUAR_HEADER):])).hexdigest() != digest:
         dest.unlink(); raise ValueError("Quarantine copy verification failed; original kept")
     meta = {"id": qid, "original": str(p), "time": time.strftime("%Y%m%d-%H%M%S"),
+            "quarantined_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+            "reason": str(reason or "Detected as malicious"),
             "sha256": digest, "size": len(data)}
     (q / f"{qid}.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     p.unlink()
     return dest
+
+def list_quarantine(qdir=None):
+    """Persistent quarantine recovery view data: every entry with
+    original path, reason and timestamp, newest first. Corrupt or
+    orphaned entries are listed as invalid, never silently hidden,
+    and are not restorable."""
+    q = Path(qdir) if qdir else quarantine_dir()
+    entries = []
+    if not q.exists():
+        return entries
+    ids = {p.stem for p in q.glob("*.quar")} | {p.stem for p in q.glob("*.json")}
+    for qid in ids:
+        entry = {"id": qid, "quar_path": str(q / f"{qid}.quar"),
+                 "original": "", "reason": "", "quarantined_at": "",
+                 "sha256": "", "size": None, "valid": False, "status": "invalid",
+                 "problem": ""}
+        if not re.fullmatch(r"[0-9a-f]{32}", qid):
+            entry["problem"] = "malformed quarantine ID"
+            entries.append(entry); continue
+        try:
+            meta = json.loads((q / f"{qid}.json").read_text(encoding="utf-8"))
+            entry.update(original=str(meta.get("original", "")),
+                         reason=str(meta.get("reason", "")) or "reason not recorded (older entry)",
+                         quarantined_at=str(meta.get("quarantined_at") or meta.get("time", "")),
+                         sha256=str(meta.get("sha256", "")),
+                         size=meta.get("size"))
+        except Exception as e:
+            entry["problem"] = f"metadata unreadable: {e}"
+            entries.append(entry); continue
+        if not (q / f"{qid}.quar").exists():
+            entry["problem"] = "quarantined payload missing"
+        elif not entry["original"]:
+            entry["problem"] = "original path not recorded"
+        else:
+            entry["valid"] = True; entry["status"] = "quarantined"
+        entries.append(entry)
+    entries.sort(key=lambda e: e["quarantined_at"], reverse=True)
+    return entries
 
 def restore_quarantined(quar_path):
     q = Path(quar_path)
