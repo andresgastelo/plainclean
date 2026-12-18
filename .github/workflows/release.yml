@@ -1,7 +1,9 @@
-# Release pipeline: build -> sign (Azure Artifact Signing) -> checksums -> GitHub Release.
+# Release pipeline: build -> optional free SignPath Foundation signing -> checksums -> attestation -> GitHub Release.
 # Trigger: push a version tag, e.g.  git tag v0.2.0 && git push origin v0.2.0
-# Signing activates automatically once the Azure variables/secrets in SIGNING.md
-# are set; until then the release is published UNSIGNED and labelled as such.
+# NO paid signing (Percy 2026-12-17: personal project, no Azure/spending).
+# Default: UNSIGNED release, clearly labelled, with SHA256SUMS + build attestation
+# + Ed25519-signed update manifest (offline key). Optional free SignPath Foundation
+# signing activates if SIGNPATH_* vars/secrets are set after OSS approval (SIGNING.md).
 name: Release
 
 on:
@@ -12,7 +14,7 @@ on:
 permissions:
   contents: write   # create the GitHub Release
   attestations: write  # build provenance attestation (ChatGPT trust #10)
-  id-token: write   # OIDC login to Azure (no stored Azure password)
+  id-token: write   # attestation OIDC
 
 jobs:
   build-sign-release:
@@ -35,36 +37,35 @@ jobs:
           $env:ONEDIR = "1"; pyinstaller pc-junk-cleaner-antivirus.spec  # one-folder build (fewer FP heuristics)
           Compress-Archive dist\PC-Junk-Cleaner-Antivirus\* dist\PC-Junk-Cleaner-Antivirus-onedir.zip
 
-      - name: Azure login (OIDC)
-        if: vars.SIGNING_ACCOUNT != ''
-        uses: azure/login@v3
+      - name: Upload unsigned artifact (for SignPath)
+        if: vars.SIGNPATH_PROJECT_SLUG != ''
+        id: upload-unsigned
+        uses: actions/upload-artifact@v4
         with:
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          name: unsigned-exe
+          path: dist/PC-Junk-Cleaner-Antivirus.exe
 
-      - name: Sign with Azure Artifact Signing
-        if: vars.SIGNING_ACCOUNT != ''
-        uses: azure/artifact-signing-action@v2
+      - name: Sign free via SignPath Foundation (OSS, if approved)
+        if: vars.SIGNPATH_PROJECT_SLUG != ''
+        uses: signpath/github-action-submit-signing-request@v2
         with:
-          endpoint: ${{ vars.SIGNING_ENDPOINT }}
-          signing-account-name: ${{ vars.SIGNING_ACCOUNT }}
-          certificate-profile-name: ${{ vars.SIGNING_PROFILE }}
-          files-folder: ${{ github.workspace }}\dist
-          files-folder-filter: exe
-          file-digest: SHA256
-          timestamp-rfc3161: http://timestamp.acs.microsoft.com
-          timestamp-digest: SHA256
-          exclude-environment-credential: true
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_SLUG }}
+          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: dist-signed
 
-      - name: Verify signature
-        if: vars.SIGNING_ACCOUNT != ''
+      - name: Use signed exe + verify
+        if: vars.SIGNPATH_PROJECT_SLUG != ''
         shell: pwsh
         run: |
+          Copy-Item dist-signed\PC-Junk-Cleaner-Antivirus.exe dist\PC-Junk-Cleaner-Antivirus.exe -Force
           $sig = Get-AuthenticodeSignature dist\PC-Junk-Cleaner-Antivirus.exe
           $sig | Format-List Status, SignerCertificate
           if ($sig.Status -ne 'Valid') { throw "Signature not Valid: $($sig.Status)" }
-          if (-not $sig.TimeStamperCertificate) { throw 'Missing RFC3161 timestamp countersignature' }
 
       - name: SHA256 checksums
         shell: pwsh
@@ -91,13 +92,13 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          SIGNED: ${{ vars.SIGNING_ACCOUNT != '' }}
+          SIGNED: ${{ vars.SIGNPATH_PROJECT_SLUG != '' }}
         shell: pwsh
         run: |
           $notes = if ($env:SIGNED -eq 'true') {
-            "Signed with Azure Artifact Signing. Verify: SHA256SUMS.txt + Authenticode signature."
+            "Free code signing provided by SignPath.io, certificate by SignPath Foundation. Verify: SHA256SUMS.txt + Authenticode + attestation."
           } else {
-            "WARNING: UNSIGNED build (signing not yet configured, see SIGNING.md). SmartScreen will warn."
+            "UNSIGNED personal open-source build (no paid certificate; see SIGNING.md). SmartScreen may warn: More info > Run anyway only if SHA256SUMS.txt matches and you trust the source. Verify checksum + build attestation."
           }
           gh release create $env:GITHUB_REF_NAME `
             dist\PC-Junk-Cleaner-Antivirus.exe dist\PC-Junk-Cleaner-Antivirus-onedir.zip dist\SHA256SUMS.txt dist\manifest.json `
