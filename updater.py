@@ -43,6 +43,7 @@ MANIFEST_SIG_ASSET = "manifest.json.sig"
 # Empty = manifest verification not yet activated; once set, a release
 # without a valid signed manifest is never offered (fail closed).
 MANIFEST_PUBLIC_KEY_HEX = ""
+MANIFEST_BACKUP_PUBLIC_KEY_HEX = ""  # rotation/revocation (Claude)
 MAX_MANIFEST_BYTES = 64 * 1024
 MAX_UPDATE_BYTES = 500 * 1024 * 1024
 _API = "https://api.github.com/repos/{owner}/{repo}/releases/latest"
@@ -161,9 +162,11 @@ def verify_manifest(manifest_bytes: bytes, sig_hex: str,
         return None
     try:
         import ed25519
-        pk = bytes.fromhex(MANIFEST_PUBLIC_KEY_HEX)
         sig = bytes.fromhex(sig_hex.strip())
-        if not ed25519.verify(pk, manifest_bytes, sig):
+        keys = [k for k in (MANIFEST_PUBLIC_KEY_HEX,
+                            MANIFEST_BACKUP_PUBLIC_KEY_HEX) if k]
+        if not any(ed25519.verify(bytes.fromhex(k), manifest_bytes, sig)
+                   for k in keys):
             return None
         m = json.loads(manifest_bytes.decode("utf-8"))
     except Exception:
@@ -179,6 +182,17 @@ def verify_manifest(manifest_bytes: bytes, sig_hex: str,
         return None
     if not re.fullmatch(r"[0-9a-fA-F]{64}", str(m.get("sha256", ""))):
         return None
+    # expiry + min-version anti-replay (Claude), if present in manifest
+    import datetime
+    exp = str(m.get("expires", ""))
+    if exp:
+        try:
+            if datetime.date.fromisoformat(exp) < datetime.date.today():
+                return None
+        except ValueError:
+            return None
+    if m.get("min_version") and parse_version(str(m["min_version"])) > parse_version(APP_VERSION):
+        return None  # must manually upgrade first; never chain-jump
     return m
 
 

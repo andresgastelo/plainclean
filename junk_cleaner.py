@@ -880,7 +880,7 @@ def run_gui():
                     status_b.config(text="No known pre-installed bloatware found.")
                 for it in found:
                     row = tk.Frame(frame); row.pack(fill="x", pady=2)
-                    v = tk.BooleanVar(value=it.tickable)
+                    v = tk.BooleanVar(value=False)  # nothing auto-ticked (team)
                     vars_b[id(it)] = v
                     cb = tk.Checkbutton(row, variable=v)
                     if it.report_only: cb.config(state="disabled")

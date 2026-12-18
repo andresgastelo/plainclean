@@ -87,7 +87,11 @@ def sign(seed: bytes, msg: bytes) -> bytes:
 def verify(pk: bytes, msg: bytes, sig: bytes) -> bool:
     try:
         if len(pk) != 32 or len(sig) != 64: return False
+        if _decodeint(sig[:32]) & ((1<<255)-1) >= _q: return False
+        if _decodeint(pk) & ((1<<255)-1) >= _q: return False
         R = _decodepoint(sig[:32]); A = _decodepoint(pk)
+        # reject small-order public keys (cofactor check)
+        if _scalarmult(A, 8) == (0, 1): return False
         S = _decodeint(sig[32:64])
         if S >= _l: return False
         h = _decodeint(_H(sig[:32] + pk + msg)) % _l

@@ -22,7 +22,7 @@ class T(unittest.TestCase):
         self.assertEqual(len(items), 2)
     def test_programs_and_uninstall_safety(self):
         rows = [
-            {"DisplayName":"WildTangent Games","UninstallString":'"C:\\WT\\unins.exe" /S'},
+            {"DisplayName":"WildTangent Games","UninstallString":'"C:\\Program Files\\WT\\unins.exe" /S'},
             {"DisplayName":"McAfee LiveSafe","UninstallString":"msiexec /X {11111111-2222-3333-4444-555555555555}"},
             {"DisplayName":"HP JumpStart","UninstallString":"C:\\HP\\setup.exe"},
             {"DisplayName":"Microsoft Visual C++ 2015 Redistributable","UninstallString":"msiexec /X {x}"},

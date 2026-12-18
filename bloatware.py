@@ -31,6 +31,8 @@ PROTECTED_PATTERNS = [
     r"Microsoft\.WindowsTerminal", r"Microsoft\.PowerShell",
     r"Realtek", r"Intel\(R\)", r"NVIDIA", r"AMD Software",
     r"Microsoft Visual C\+\+", r"Microsoft Edge$", r"WebView2",
+    r"GamingServices", r"ArmouryCrate", r"Dolby", r"DesktopAppInstaller",
+    r"Microsoft\.Windows\.ShellExperienceHost", r"StartMenuExperienceHost",
 ]
 _protected = [re.compile(p, re.I) for p in PROTECTED_PATTERNS]
 
@@ -223,6 +225,11 @@ def uninstall_command(item):
     # Quiet uninstall exe only: quoted path + silent flags, no shell metachars
     m = re.match(r'^"([^"]+\.exe)"\s+((?:/[\w\-]+ ?)*)$', u.strip(), re.I)
     if m and re.search(r"/(S|silent|quiet|verysilent)\b", m.group(2), re.I):
+        exe = m.group(1).lower()
+        trusted = ("\\program files\\", "\\program files (x86)\\",
+                   "\\windows\\system32\\")
+        if not any(t in exe for t in trusted):
+            return None  # never run uninstallers from Temp/AppData (team)
         return [m.group(1)] + m.group(2).split()
     return None
 
@@ -238,10 +245,13 @@ def erase(items, runner=None, progress=None):
             continue
         try:
             r = run(cmd)
-            ok = getattr(r, "returncode", 1) == 0
+            # 3010/1641 = success, reboot required (team consensus)
+            ok = getattr(r, "returncode", 1) in (0, 3010, 1641)
         except Exception as e:
             ok, r = False, e
         (removed if ok else skipped).append(
             item.display if ok else (item.display, f"uninstall failed: {r}"))
         if progress: progress(item, ok)
+        if not ok:
+            break  # one-at-a-time, stop on failure (team consensus)
     return removed, skipped
