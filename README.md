@@ -13,6 +13,9 @@ network. Items it cannot identify or safely access are skipped and reported.
 Built by Percy's AI team, led by Alfred (Muse). Python 3, standard library
 only — nothing to install.
 
+See [CHANGELOG.md](CHANGELOG.md) for everything added since the project
+started, and what is planned next under **Unreleased**.
+
 ## Safety first
 - **Dry-run by default.** Scanning never deletes.
 - Deleting requires `--apply` **and** typing each category's key to confirm.
