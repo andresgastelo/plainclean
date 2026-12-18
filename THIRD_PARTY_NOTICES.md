@@ -1,9 +1,15 @@
 # Third-party notices
 
-PC Junk Cleaner Antivirus itself is licensed under the MIT License
+Magic Eraser for PC itself is licensed under the MIT License
 (see `LICENSE`, Copyright (c) 2026 Percy Trujillo). The MIT license
 covers only this project's own code. It does **not** relicense,
 rebrand, or claim ownership of any third-party software below.
+
+## Name / trademark disclaimer
+
+Magic Eraser for PC is an independent open-source project. It is not affiliated with, sponsored by, or endorsed by The Procter & Gamble Company (P&G). MAGIC ERASER and MR. CLEAN are trademarks of P&G; this software is not a P&G product. The name is used
+descriptively for software that cleans a PC; no P&G branding, logos,
+or trade dress are used.
 
 ## ClamAV (bundled in the all-in-one exe; also usable if separately installed)
 
@@ -33,7 +39,7 @@ rebrand, or claim ownership of any third-party software below.
 - **How this app uses it:** as a **separate program**. The
   all-in-one single-file build bundles an unmodified official ClamAV
   tree under `vendor/clamav` (extracted on first run to
-  `%LOCALAPPDATA%\PC-Junk-Cleaner-Antivirus\vendor\clamav`) and
+  `%LOCALAPPDATA%\Magic-Eraser\vendor\clamav`) and
   prefers it over any system install; builds without the bundle fall
   back to detecting a system ClamAV (e.g.
   `C:\Program Files\ClamAV\freshclam.exe`). Either way this app
@@ -53,7 +59,7 @@ rebrand, or claim ownership of any third-party software below.
 ## Distribution options for ClamAV
 
 **Primary (all-in-one exe): bundled binary.** The single-file build
-(`pc-junk-cleaner-antivirus.spec`) redistributes an unmodified
+(`magic-eraser.spec`) redistributes an unmodified
 official ClamAV tree, which triggers GPLv2 redistribution duties.
 Each such release must therefore:
 

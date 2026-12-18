@@ -84,6 +84,10 @@ PRIVILEGE_AUDIT = [
     ("Create restore point", "admin + System Protection (explained, optional)"),
     ("System junk (hiberfil/Windows.old/WinSxS/...)", "report-only; exact admin command shown, user runs it"),
     ("Drive TRIM/defrag", "not done by app; admin command documented only"),
+    ("Safe hardening fixes (SmartScreen/AutoRun, per-user)",
+     "standard user; confirmation + restore point; reversible"),
+    ("Risky/admin hardening (Defender/firewall/UAC/BitLocker/"
+     "Secure Boot/RDP/SMBv1)", "report-only; never changed by app"),
     ("Background service / Defender changes / credentials", "never"),
 ]
 
@@ -157,7 +161,7 @@ def privilege_status_text(st=None):
     return "\n".join(lines)
 
 # --- Trust & Safety first-run onboarding (ChatGPT gap 4) ---
-ONBOARDING_VERSION = 1
+ONBOARDING_VERSION = 2
 ONBOARDING_TITLE = "Trust & Safety - please read first"
 ONBOARDING_POINTS = [
     ("What this is", POSITIONING),
@@ -181,6 +185,12 @@ ONBOARDING_POINTS = [
      "No telemetry, no account, no file uploads. Scans stay on this "
      "PC. The only network traffic is definition/app update checks "
      "and the bloatware list, which you can see in the status panel."),
+    ("About the name",
+     "Magic Eraser for PC is an independent open-source project. "
+     "It is not affiliated with, sponsored by, or endorsed by "
+     "The Procter & Gamble Company (P&G). MAGIC ERASER and "
+     "MR. CLEAN are trademarks of P&G; this software is not a "
+     "P&G product."),
     ("Honest limits",
      "On-demand scanning only: no real-time shield, firewall or "
      "ransomware rollback. Keep Microsoft Defender on. If the "

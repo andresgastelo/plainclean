@@ -1,9 +1,9 @@
 <#
 .SYNOPSIS
-    Fallback installer for PC Junk Cleaner Antivirus (no Inno Setup needed).
+    Fallback installer for Magic Eraser for PC (no Inno Setup needed).
 
 .DESCRIPTION
-    Copies PC-Junk-Cleaner-Antivirus.exe (plus LICENSE,
+    Copies Magic-Eraser.exe (plus LICENSE,
     THIRD_PARTY_NOTICES.md and INSTALL.md) into the install directory,
     detects an existing ClamAV for Windows install, and - only with
     explicit consent - downloads and runs the OFFICIAL ClamAV installer
@@ -35,11 +35,11 @@
         can record/compare it; Authenticode remains the hard gate.
 
 .PARAMETER AppExe
-    Path to the built app. Default: ..\dist\PC-Junk-Cleaner-Antivirus.exe
-    relative to this script, then .\PC-Junk-Cleaner-Antivirus.exe.
+    Path to the built app. Default: ..\dist\Magic-Eraser.exe
+    relative to this script, then .\Magic-Eraser.exe.
 
 .PARAMETER InstallDir
-    Default: %ProgramFiles%\PC Junk Cleaner Antivirus (needs admin),
+    Default: %ProgramFiles%\Magic Eraser for PC (needs admin),
     falling back guidance is printed if not elevated.
 
 .PARAMETER Silent
@@ -60,7 +60,7 @@
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
     [string]$AppExe,
-    [string]$InstallDir = (Join-Path $env:ProgramFiles 'PC Junk Cleaner Antivirus'),
+    [string]$InstallDir = (Join-Path $env:ProgramFiles 'Magic Eraser for PC'),
     [switch]$InstallClamAV,
     [switch]$SkipClamAV,
     [switch]$Silent,
@@ -164,26 +164,26 @@ function Install-OfficialClamAV {
 $repoRoot = Split-Path -Parent $PSScriptRoot
 if (-not $AppExe) {
     foreach ($candidate in @(
-            (Join-Path $repoRoot 'dist\PC-Junk-Cleaner-Antivirus.exe'),
-            (Join-Path $PSScriptRoot 'PC-Junk-Cleaner-Antivirus.exe'),
-            (Join-Path (Get-Location) 'PC-Junk-Cleaner-Antivirus.exe'))) {
+            (Join-Path $repoRoot 'dist\Magic-Eraser.exe'),
+            (Join-Path $PSScriptRoot 'Magic-Eraser.exe'),
+            (Join-Path (Get-Location) 'Magic-Eraser.exe'))) {
         if (Test-Path $candidate) { $AppExe = $candidate; break }
     }
 }
 if (-not $AppExe -or -not (Test-Path $AppExe)) {
-    throw 'PC-Junk-Cleaner-Antivirus.exe not found. Build it first ' +
+    throw 'Magic-Eraser.exe not found. Build it first ' +
           '(see INSTALL.md) or pass -AppExe <path>.'
 }
 
 # ---- install the app ------------------------------------------------------
-if ($PSCmdlet.ShouldProcess($InstallDir, 'Install PC Junk Cleaner Antivirus')) {
+if ($PSCmdlet.ShouldProcess($InstallDir, 'Install Magic Eraser for PC')) {
     New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
     Copy-Item -LiteralPath $AppExe -Destination $InstallDir -Force
     foreach ($doc in 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'INSTALL.md') {
         $src = Join-Path $repoRoot $doc
         if (Test-Path $src) { Copy-Item -LiteralPath $src -Destination $InstallDir -Force }
     }
-    Write-Host "Installed PC Junk Cleaner Antivirus to $InstallDir"
+    Write-Host "Installed Magic Eraser for PC to $InstallDir"
 }
 
 # ---- ClamAV: detect, then download only with explicit consent -----------

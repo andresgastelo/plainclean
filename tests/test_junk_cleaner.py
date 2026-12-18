@@ -174,16 +174,16 @@ def test_restore_point_mocked_subprocess():
             self.returncode, self.stdout, self.stderr = rc, out, err
     def ok_runner(cmd, **kw):
         calls.append(cmd); return Proc(0)
-    ok, msg = jc.create_restore_point("PC Junk Cleaner test",
+    ok, msg = jc.create_restore_point("Magic Eraser for PC test",
                                       runner=ok_runner, platform="win32")
     assert ok and "created" in msg
     joined = " ".join(calls[0])
     assert "Checkpoint-Computer" in joined
-    assert "PC Junk Cleaner test" in joined
+    assert "Magic Eraser for PC test" in joined
     assert "MODIFY_SETTINGS" in joined
     # default description carries timestamp prefix
     ok, _ = jc.create_restore_point(runner=ok_runner, platform="win32")
-    assert "PC Junk Cleaner 20" in " ".join(calls[-1])
+    assert "Magic Eraser for PC 20" in " ".join(calls[-1])
     # admin failure -> graceful message, no raise
     ok, msg = jc.create_restore_point(
         runner=lambda c, **k: Proc(1, err="Access is denied."),

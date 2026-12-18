@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 DB_URL = ("https://raw.githubusercontent.com/andresgastelo/"
-          "pc-junk-cleaner-antivirus/main/bloatware_db.json")
+          "magic-eraser-pc/main/bloatware_db.json")
 MAX_DB_BYTES = 512 * 1024
 DB_STALE_DAYS = 7
 # Never remove: Windows shell/store/security/runtimes/drivers.
@@ -53,7 +53,11 @@ def bundled_db_path():
 def cached_db_path():
     base = Path(os.environ.get("LOCALAPPDATA", Path.home())) if os.name == "nt" \
         else Path.home() / ".local" / "share"
-    d = base / "PC-Junk-Cleaner-Antivirus"; d.mkdir(parents=True, exist_ok=True)
+    d = base / "Magic-Eraser"
+    legacy = base / "PC-Junk-Cleaner-Antivirus"  # pre-rename folder
+    if not d.exists() and legacy.exists():
+        d = legacy
+    d.mkdir(parents=True, exist_ok=True)
     return d / "bloatware_db.json"
 
 def _validate_db(data):

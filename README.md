@@ -1,6 +1,8 @@
-# PC Junk Cleaner
+# Magic Eraser for PC
 
-PC Junk Cleaner helps you review temporary files on this PC. It starts in
+> Magic Eraser for PC is an independent open-source project. It is not affiliated with, sponsored by, or endorsed by The Procter & Gamble Company (P&G). MAGIC ERASER and MR. CLEAN are trademarks of P&G; this software is not a P&G product.
+
+Magic Eraser for PC helps you review temporary files on this PC. It starts in
 preview mode and shows files it may be able to remove. Nothing is deleted
 unless you choose a category and confirm its removal.
 
@@ -15,7 +17,7 @@ only — nothing to install.
 - **Dry-run by default.** Scanning never deletes.
 - Deleting requires `--apply` **and** typing each category's key to confirm.
 - **Never touches** Documents, Desktop, Pictures, Music, or Videos.
-- Symlinks/junctions are never followed. Every deletion is logged to `junk_cleaner.log`.
+- Symlinks/junctions are never followed. Every deletion is logged to `magic-eraser.log`.
 - Skipped and reported, never forced: locked/in-use files, OneDrive/cloud
   placeholders, files changed since the preview, uncertain items, and
   locations outside the current user's folders (multi-user PCs).
@@ -32,7 +34,7 @@ Recycle Bin size.
 
 ## Run on Percy's PC
 ```powershell
-cd $HOME\Downloads\pc-junk-cleaner   # wherever the folder lands
+cd $HOME\Downloads\magic-eraser-pc   # wherever the folder lands
 python junk_cleaner.py               # scan + report (safe)
 python junk_cleaner.py --verbose     # + 10 largest files per category
 python junk_cleaner.py --gui         # graphical version
@@ -52,14 +54,14 @@ python junk_cleaner.py --apply --restore-point after        # only after
 python junk_cleaner.py --apply --restore-point none         # none
 python junk_cleaner.py --apply --require-restore-point      # abort if it fails, never ask
 ```
-It runs PowerShell `Checkpoint-Computer -Description 'PC Junk Cleaner
+It runs PowerShell `Checkpoint-Computer -Description 'Magic Eraser for PC
 <timestamp>' -RestorePointType MODIFY_SETTINGS`. That needs **administrator
 rights** and **System Protection turned on** for the system drive
 (Settings > System > About > System protection; or admin PowerShell
 `Enable-ComputerRestore -Drive "C:\"`). If creation fails, the app warns and
 asks whether to continue without one — it never silently proceeds, and
 "Keep them"/No stops the cleanup with nothing deleted. Every attempt is
-logged to `junk_cleaner.log`.
+logged to `magic-eraser.log`.
 
 **24-hour frequency limit:** Windows normally creates at most one restore
 point per 24 hours, so `Checkpoint-Computer` can fail/skip if a point was
@@ -77,9 +79,25 @@ Scan logic verified on Linux with fake directory trees: age filters, pattern
 filters, protected-folder deny-list, exact-confirmation gate, deletion logging.
 
 ## Checkbox app (.exe)
-Double-click `PC-Junk-Cleaner.exe` (or `python gui.py`): press **Scan**, tick
-the categories you want (safe ones pre-ticked; Old Downloads and Recycle Bin
-never pre-ticked), then the big red **Erase ticked categories** button.
+Double-click `Magic-Eraser.exe` (or `python gui.py`). There is one big
+button: **Scan my PC** first, then **Clean now** once you have ticked what
+to remove (safe choices are pre-ticked; Old Downloads and Recycle Bin
+never are). Exactly two plain-language sections — **Clean** (junk files
+plus unwanted pre-installed apps/bloatware, with the big action button)
+and **Protect** (virus checking plus a security-hardening checklist) —
+with large readable tickboxes, a progress bar, and technical details
+tucked under **Show advanced details**.
+
+**Protect hardening checklist:** Defender tamper/cloud protection,
+firewall, UAC, SmartScreen, automatic updates, BitLocker, Secure
+Boot/TPM, Remote Desktop off, SMBv1 off, AutoRun off, browser safety
+checks, and password/2FA guidance — each shown as **Good**,
+**Needs attention**, or **Can't check** in plain language. Only safe,
+reversible, per-user fixes (SmartScreen app checks, AutoRun off) can
+be ticked and applied, and only after confirmation plus a successful
+safety restore point; they can be undone. Risky/administrator items
+are report-only with guidance — the app never changes Defender,
+firewall, encryption, or admin settings.
 A confirmation lists every ticked category and the total first; Recycle Bin
 needs its own extra "I understand this is permanent" tickbox. Progress,
 skipped items with reasons, and a deletion log next to the .exe.
@@ -87,24 +105,24 @@ skipped items with reasons, and a deletion log next to the .exe.
 Build the .exe on Windows:
 ```powershell
 pip install pyinstaller
-pyinstaller --onefile --windowed --name PC-Junk-Cleaner gui.py
-# result: dist\PC-Junk-Cleaner.exe
+pyinstaller --onefile --windowed --name Magic-Eraser gui.py
+# result: dist\Magic-Eraser.exe
 ```
 
 ## Antivirus edition (open source, MIT)
 On-demand malware scanner and system cleaner powered by ClamAV. Not a replacement for Microsoft Defender or a complete endpoint-protection suite - keep Defender on. See TRUST.md / FALSE_POSITIVES.md.
 
-Fork of PC Junk Cleaner adding a second-opinion virus scanner (`antivirus.py`):
+The same app also includes a second-opinion virus scanner (`antivirus.py`):
 hash signatures (MD5/SHA-1/SHA-256), byte patterns, built-in YARA-like rules,
 PE/entropy heuristics, double-extension/autorun-location checks, and quarantine
 (malware is never auto-deleted; restore from quarantine metadata).
 Database updates use the **official FreshClam client** (integrated
 2026-12-17 after database.clamav.net returned HTTP 403 to direct downloads).
 **Single-file all-in-one exe (primary):** `pyinstaller
-pc-junk-cleaner-antivirus.spec` builds one exe bundling an unmodified
+magic-eraser.spec` builds one exe bundling an unmodified
 official ClamAV under `vendor/clamav` — no installer steps for users.
 First open extracts it to
-`%LOCALAPPDATA%\PC-Junk-Cleaner-Antivirus\vendor\clamav` and
+`%LOCALAPPDATA%\Magic-Eraser\vendor\clamav` and
 auto-downloads the database via bundled FreshClam; see `INSTALL.md`,
 `vendor/README.md`, and the in-app About / licenses dialog (GPLv2
 notices + source offer). Installer in `installer/` is secondary.
@@ -114,7 +132,7 @@ then system install paths (`C:\Program Files\ClamAV`, portable
 `C:\ClamAV`, registry ConfDir/DataDir), then PATH — and, if the database is
 stale (>24h, throttled to one attempt per 4h), runs FreshClam once with a
 per-user `freshclam.conf` and database directory under
-`%LOCALAPPDATA%\PC-Junk-Cleaner-Antivirus\` (official mirror
+`%LOCALAPPDATA%\Magic-Eraser\` (official mirror
 database.clamav.net only, `TestDatabases yes`, so the engine verifies
 signatures). First download is ~200 MB. The GUI shows database
 age/version/signature count. If no bundled or system ClamAV exists, the app
@@ -147,7 +165,7 @@ never links ClamAV, and runs the bundled/system copy only as a separate
 process (see THIRD_PARTY_NOTICES.md).
 
 ## Pre-installed bloatware (1-click)
-GUI button **Pre-installed bloatware**: detects OEM/trial/adware Appx
+**Clean** section, "Check for unwanted pre-installed apps": detects OEM/trial/adware Appx
 packages + installed programs against `bloatware_db.json` (51 curated
 entries: HP/Dell/Lenovo/ASUS/Acer, Candy Crush-class games, stubs,
 trials). Known bloat is tickable; ambiguous items (security trials,

@@ -5,7 +5,7 @@ Safety model:
 - Scan/report is the default. Nothing is deleted without --apply.
 - --apply asks for per-category confirmation (type the category key).
 - Never touches Documents, Desktop, or Pictures (hard deny-list).
-- Every deletion is logged to junk_cleaner.log next to this script.
+- Every deletion is logged to magic-eraser.log next to this script.
 - Symlinks/junctions are never followed.
 """
 import argparse
@@ -379,7 +379,7 @@ def create_restore_point(description=None, runner=None, platform=None):
     if platform != "win32":
         return False, ("Restore points are a Windows feature; "
                        "this is not Windows, so none was created.")
-    description = description or time.strftime("PC Junk Cleaner %Y-%m-%d %H:%M:%S")
+    description = description or time.strftime("Magic Eraser for PC %Y-%m-%d %H:%M:%S")
     safe = description.replace("'", "''")  # PowerShell single-quote escape
     cmd = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
            "-Command",
@@ -457,7 +457,7 @@ def run_cli(args):
     if args.only:
         cats = [c for c in cats if c.key in args.only]
     if not args.json:
-        print("PC Junk Cleaner")
+        print("Magic Eraser for PC")
         print("Preview mode: no files will be deleted." if not args.apply
               else "Nothing is deleted until you confirm a category.")
         print()
@@ -553,10 +553,10 @@ def selection_summary(cats, ticked):
 
 def confirmation_text(cats, ticked):
     chosen, items, total = selection_summary(cats, ticked)
-    lines = ["Erase these ticked categories?", ""]
+    lines = ["Clean these ticked items?", ""]
     for c in chosen:
         count = "size only" if c.key == "recycle_bin" else f"{len(c.files)} items"
-        lines.append(f"• {c.label}: {count}, about {fmt(c.total_bytes)}")
+        lines.append(f"\u2022 {plain_category_label(c)[0]}: {count}, about {fmt(c.total_bytes)}")
         for hp, hs in c.huge:
             lines.append(f"    Large file for review: {fmt(hs)}  {hp}")
     lines += ["", f"Total: {items} items, about {fmt(total)}.",
@@ -583,7 +583,7 @@ def empty_recycle_bin():
 def log_file_path():
     base = Path(sys.executable).parent if getattr(sys, "frozen", False) \
         else Path(__file__).parent
-    return base / "junk_cleaner.log"
+    return base / "magic-eraser.log"
 
 def erase_ticked(cats, ticked, log_path, home=None, progress=None,
                  empty_bin=empty_recycle_bin, restore_before=False,
@@ -640,6 +640,102 @@ def erase_ticked(cats, ticked, log_path, home=None, progress=None,
         progress(len(chosen), len(chosen), "Finished.")
     return results
 
+# --- GUI redesign model (headless-testable) ---
+# One big primary button, plain language, two clear sections:
+# Clean (junk + bloatware) and Protect (viruses + hardening).
+# Technical/report-only detail lives under "advanced details", collapsed
+# by default. Safety confirmations are unchanged.
+APP_NAME = "Magic Eraser for PC"
+APP_TAGLINE = ("Clean up junk, check for viruses, and remove unwanted "
+               "apps. You choose - nothing happens without your OK.")
+TRADEMARK_DISCLAIMER = (
+    "Independent open-source project. Not affiliated with, sponsored "
+    "by, or endorsed by The Procter & Gamble Company (P&G). MAGIC "
+    "ERASER and MR. CLEAN are trademarks of P&G; this is not a P&G "
+    "product.")
+GUI_SECTIONS = (
+    ("Clean", "Free up space: junk files and unwanted pre-installed apps."),
+    ("Protect", "Check for viruses and make this PC safer."),
+)
+# key -> (plain label, one-line help). No jargon in the main view.
+PLAIN_CATEGORY_LABELS = {
+    "user_temp": ("Temporary files",
+                  "Leftovers from apps you have used. Safe to remove."),
+    "windows_temp": ("Windows temporary files",
+                     "Leftovers Windows no longer needs."),
+    "thumb_cache": ("Picture and icon previews",
+                    "Windows rebuilds these as needed."),
+    "crash_dumps": ("Crash reports",
+                    "Old records from apps that stopped working."),
+    "old_downloads": ("Old downloads (over 90 days) \u26a0",
+                      "These are your files. Check before ticking."),
+    "brave_cache": ("Brave browser leftovers",
+                    "Temporary web files. Close Brave first if items are skipped."),
+    "chrome_cache": ("Chrome browser leftovers",
+                     "Temporary web files. Close Chrome first if items are skipped."),
+    "edge_cache": ("Edge browser leftovers",
+                   "Temporary web files. Close Edge first if items are skipped."),
+    "gpu_shader_cache": ("Game and graphics leftovers",
+                         "Games rebuild these; the first launch may stutter."),
+    "wer_reports": ("Windows problem reports",
+                    "Old reports Windows sent or saved about problems."),
+    "hiberfil": ("Hibernation file (advanced, report only)",
+                 "Not deleted by this app."),
+    "windows_old": ("Previous Windows files (advanced, report only)",
+                    "Not deleted by this app."),
+    "winsxs_dism": ("Windows system store (advanced, report only)",
+                    "Not deleted by this app."),
+    "windows_update_cache": ("Windows Update leftovers (advanced, report only)",
+                             "Not deleted by this app."),
+    "delivery_optimization": ("Update sharing files (advanced, report only)",
+                              "Not deleted by this app."),
+    "reserved_storage": ("Reserved space for updates (advanced, report only)",
+                         "Not deleted by this app."),
+    "restore_points": ("Safety restore points (advanced, report only)",
+                       "Not deleted by this app."),
+    "recycle_bin": ("Recycle Bin \u26a0",
+                    "Emptying this is permanent. Those files cannot be restored."),
+}
+
+def plain_category_label(cat):
+    """(label, help) in plain language; falls back to technical label."""
+    return PLAIN_CATEGORY_LABELS.get(cat.key, (cat.label, cat.note or ""))
+
+# Accessible palette: every text/background pair meets WCAG AA (>= 4.5:1)
+# for normal text; checked by tests via contrast_ratio().
+GUI_COLORS = {
+    "background": "#FFFFFF", "text": "#1A1A1A", "muted": "#3D3D3D",
+    "primary_background": "#0B5394", "primary_text": "#FFFFFF",
+    "danger_background": "#B3261E", "danger_text": "#FFFFFF",
+}
+
+def _relative_luminance(hex_color):
+    h = hex_color.lstrip("#")
+    rgb = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    rgb = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+           for c in rgb]
+    return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
+
+def contrast_ratio(foreground, background):
+    lo, hi = sorted((_relative_luminance(foreground),
+                     _relative_luminance(background)))
+    return (hi + 0.05) / (lo + 0.05)
+
+def primary_action_state(scanned, ticked_count, busy, total_bytes=0):
+    """(button text, enabled) for the one big primary button.
+
+    Scan my PC -> (tick choices) -> Clean now. Cleaning still goes
+    through the full confirmation dialog; this only labels the button.
+    """
+    if busy:
+        return "Working\u2026 please wait", False
+    if not scanned:
+        return "Scan my PC", True
+    if ticked_count:
+        return f"Clean now \u2014 about {fmt(total_bytes)}", True
+    return "Scan again", True
+
+
 def run_gui():
     import threading
     import tkinter as tk
@@ -648,17 +744,71 @@ def run_gui():
     home = Path.home()
     cats = default_categories(home)
     root = tk.Tk()
-    root.title("PC Junk Cleaner + Antivirus")
-    root.geometry("820x860")
-    root.minsize(640, 520)
+    root.title(APP_NAME)
+    root.geometry("900x900")
+    root.minsize(720, 620)
+    root.configure(bg=GUI_COLORS["background"])
+    style = ttk.Style(root)
+    style.configure("TNotebook.Tab", font=("Segoe UI", 13, "bold"),
+                    padding=(18, 8))
+    state = {"scanned": False, "busy": False}
 
-    tk.Label(root, text="PC Junk Cleaner + Antivirus", font=("Segoe UI", 16, "bold")).pack(pady=(10, 2))
-    tk.Label(root, text="Review temporary files and choose what to remove.\n"
-                        "Preview first. Nothing is deleted until you confirm.").pack(pady=2)
+    tk.Label(root, text=APP_NAME, font=("Segoe UI", 22, "bold"),
+             bg=GUI_COLORS["background"], fg=GUI_COLORS["text"]).pack(pady=(12, 0))
+    tk.Label(root, text=APP_TAGLINE, font=("Segoe UI", 12),
+             wraplength=820, justify="center",
+             bg=GUI_COLORS["background"], fg=GUI_COLORS["muted"]).pack(pady=(2, 8))
+    # The one big primary button: Scan my PC, then Clean now.
+    # (primary_action is defined below; the lambda resolves it on click.)
+    primary_btn = tk.Button(
+        root, text="Scan my PC", font=("Segoe UI", 16, "bold"), height=2,
+        bg=GUI_COLORS["primary_background"], fg=GUI_COLORS["primary_text"],
+        activebackground=GUI_COLORS["primary_background"],
+        activeforeground=GUI_COLORS["primary_text"],
+        command=lambda: primary_action())
+    primary_btn.pack(fill="x", padx=18, pady=(0, 6))
+    progress = ttk.Progressbar(root, mode="determinate", maximum=100)
+    progress.pack(fill="x", padx=18, pady=2)
+    status = tk.Label(root, font=("Segoe UI", 12), wraplength=820,
+                      justify="center", bg=GUI_COLORS["background"],
+                      fg=GUI_COLORS["text"],
+                      text="Ready when you are. Press Scan my PC - "
+                           "looking is free, nothing will be deleted.")
+    status.pack(pady=(2, 8))
+    notebook = ttk.Notebook(root)
+    notebook.pack(fill="both", expand=True, padx=12, pady=4)
+    clean_tab = tk.Frame(notebook, bg=GUI_COLORS["background"])
+    protect_tab = tk.Frame(notebook, bg=GUI_COLORS["background"])
+    for tab, (name, _desc) in zip((clean_tab, protect_tab), GUI_SECTIONS):
+        notebook.add(tab, text=name)
+    tk.Label(clean_tab, font=("Segoe UI", 12), wraplength=800,
+             justify="left", bg=GUI_COLORS["background"],
+             fg=GUI_COLORS["text"],
+             text="1. Press Scan my PC.  2. Tick what to remove "
+                  "(safe choices are ticked for you).  "
+                  "3. Press Clean now and check the list.").pack(
+                      anchor="w", padx=14, pady=(10, 4))
+    tk.Label(protect_tab, font=("Segoe UI", 14, "bold"),
+             bg=GUI_COLORS["background"], fg=GUI_COLORS["text"],
+             text="Virus protection").pack(anchor="w", padx=14, pady=(10, 2))
+    tk.Label(protect_tab, font=("Segoe UI", 12), wraplength=800,
+             justify="left", bg=GUI_COLORS["background"],
+             fg=GUI_COLORS["muted"],
+             text="This is a second-opinion checker. Keep Microsoft "
+                  "Defender turned on - this does not replace it.").pack(
+                      anchor="w", padx=14, pady=(0, 6))
+    # Bloatware removal is part of Clean (second main section is
+    # Protect). The button is added below, after show_bloatware.
+    bloat_frame = tk.Frame(clean_tab, bg=GUI_COLORS["background"],
+                           relief="groove", borderwidth=1)
+    # Advanced details: created now, packed (collapsed) at the bottom
+    # of the Clean tab later, so the main view stays jargon-free.
+    advanced_frame = tk.Frame(clean_tab, bg=GUI_COLORS["background"])
     # ChatGPT trust #5/#8: protection-status panel, never "fully protected"
-    status_panel = tk.Label(root, wraplength=760, justify="left",
-        relief="groove", borderwidth=1, padx=10, pady=6,
-        text="Protection status: checking engine and virus definitions…")
+    status_panel = tk.Label(protect_tab, wraplength=800, justify="left",
+        font=("Segoe UI", 12), relief="groove", borderwidth=1, padx=10, pady=6,
+        bg=GUI_COLORS["background"], fg=GUI_COLORS["text"],
+        text="Checking virus protection\u2026")
     status_panel.pack(fill="x", padx=14, pady=4)
     # ChatGPT gap 1: admin-privilege transparency, always visible.
     try:
@@ -667,9 +817,11 @@ def run_gui():
         _priv_text = ("🔐 " + _priv["headline"])
     except Exception:
         _priv_text = "🔐 Privilege level unknown; designed for standard user."
-    privilege_label = tk.Label(root, wraplength=760, justify="left",
-                               text=_priv_text)
-    privilege_label.pack(fill="x", padx=14, pady=1)
+    privilege_label = tk.Label(advanced_frame, wraplength=800, justify="left",
+                               font=("Segoe UI", 11), text=_priv_text,
+                               bg=GUI_COLORS["background"],
+                               fg=GUI_COLORS["muted"])
+    privilege_label.pack(fill="x", padx=8, pady=4)
     def refresh_status_panel():
         def work():
             try:
@@ -680,22 +832,17 @@ def run_gui():
             root.after(0, status_panel.config, {"text": txt})
         threading.Thread(target=work, daemon=True).start()
 
-    header = tk.Frame(root); header.pack(fill="x", padx=14, pady=(8, 2))
-    for text, w in (("Tick", 6), ("Category", 34), ("Items", 10), ("Estimated space", 18)):
-        tk.Label(header, text=text, width=w, anchor="w",
-                 font=("Segoe UI", 10, "bold")).pack(side="left")
-
-    # Antigravity CRITICAL (UX): 18 category rows must scroll, otherwise the
-    # FreshClam status / Scan / Erase controls are clipped off-screen.
-    rows_outer = tk.Frame(root, relief="groove", borderwidth=1)
+    rows_outer = tk.Frame(clean_tab, relief="groove", borderwidth=1,
+                          bg=GUI_COLORS["background"])
     rows_outer.pack(fill="both", expand=True, padx=14, pady=4)
-    rows_canvas = tk.Canvas(rows_outer, height=200, highlightthickness=0)
+    rows_canvas = tk.Canvas(rows_outer, height=220, highlightthickness=0,
+                            bg=GUI_COLORS["background"])
     rows_scroll = ttk.Scrollbar(rows_outer, orient="vertical",
                                 command=rows_canvas.yview)
     rows_canvas.configure(yscrollcommand=rows_scroll.set)
     rows_scroll.pack(side="right", fill="y")
     rows_canvas.pack(side="left", fill="both", expand=True)
-    rows_frame = tk.Frame(rows_canvas)
+    rows_frame = tk.Frame(rows_canvas, bg=GUI_COLORS["background"])
     rows_window = rows_canvas.create_window((0, 0), window=rows_frame,
                                             anchor="nw")
     rows_frame.bind("<Configure>", lambda e: rows_canvas.configure(
@@ -706,36 +853,77 @@ def run_gui():
         -1 if e.delta > 0 else 1, "units"))
     tick_vars, row_labels = {}, {}
     for cat in cats:
-        row = tk.Frame(rows_frame); row.pack(fill="x", padx=6, pady=3)
+        label, help_text = plain_category_label(cat)
         var = tk.BooleanVar(value=False)
         tick_vars[cat.key] = var
-        cb = tk.Checkbutton(row, variable=var, width=4,
-                            command=lambda: update_total())
         if cat.report_only:
-            cb.config(state="disabled")
-        cb.pack(side="left")
-        label = cat.label + ("  ⚠ permanent" if cat.key == "recycle_bin" else "")
-        tk.Label(row, text=label, width=34, anchor="w").pack(side="left")
-        items = tk.Label(row, text="—", width=10, anchor="w"); items.pack(side="left")
-        size = tk.Label(row, text="—", width=18, anchor="w"); size.pack(side="left")
+            # Advanced only: measured and shown, never deletable here.
+            row = tk.Frame(advanced_frame, bg=GUI_COLORS["background"])
+            row.pack(fill="x", padx=8, pady=2)
+            tk.Label(row, text=f"{cat.label}  [{cat.note}]" if cat.note
+                     else cat.label, font=("Segoe UI", 11), anchor="w",
+                     wraplength=620, justify="left",
+                     bg=GUI_COLORS["background"],
+                     fg=GUI_COLORS["muted"]).pack(side="left", fill="x",
+                                                  expand=True)
+            items = tk.Label(row, text="report only", font=("Segoe UI", 11),
+                             bg=GUI_COLORS["background"],
+                             fg=GUI_COLORS["muted"])
+            items.pack(side="left", padx=6)
+            size = tk.Label(row, text="\u2014", font=("Segoe UI", 11, "bold"),
+                            bg=GUI_COLORS["background"],
+                            fg=GUI_COLORS["text"])
+            size.pack(side="left")
+            row_labels[cat.key] = (items, size)
+            continue
+        row = tk.Frame(rows_frame, bg=GUI_COLORS["background"])
+        row.pack(fill="x", padx=8, pady=5)
+        row.columnconfigure(0, weight=1)
+        cb = tk.Checkbutton(row, variable=var, text=label, anchor="w",
+                            font=("Segoe UI", 13), wraplength=560,
+                            justify="left", bg=GUI_COLORS["background"],
+                            fg=GUI_COLORS["text"],
+                            activebackground=GUI_COLORS["background"],
+                            command=lambda: update_total())
+        cb.grid(row=0, column=0, sticky="w")
+        size = tk.Label(row, text="\u2014", font=("Segoe UI", 13, "bold"),
+                        bg=GUI_COLORS["background"], fg=GUI_COLORS["text"])
+        size.grid(row=0, column=1, sticky="e", padx=(8, 4))
+        items = tk.Label(row, text="", font=("Segoe UI", 11),
+                         bg=GUI_COLORS["background"], fg=GUI_COLORS["muted"])
+        items.grid(row=1, column=1, sticky="e", padx=(8, 4))
+        tk.Label(row, text=help_text, font=("Segoe UI", 11), anchor="w",
+                 wraplength=560, justify="left",
+                 bg=GUI_COLORS["background"], fg=GUI_COLORS["muted"]).grid(
+                     row=1, column=0, sticky="w", padx=(28, 0))
         row_labels[cat.key] = (items, size)
 
-    total_label = tk.Label(root, text="Ticked: 0 items, about 0 B",
-                           font=("Segoe UI", 11, "bold"))
-    total_label.pack(pady=4)
+    total_label = tk.Label(clean_tab, text="Selected: nothing yet",
+                           font=("Segoe UI", 13, "bold"),
+                           bg=GUI_COLORS["background"], fg=GUI_COLORS["text"])
+    total_label.pack(pady=6)
     restore_before_var = tk.BooleanVar(value=True)   # pre-ticked
     restore_after_var = tk.BooleanVar(value=False)
-    restore_frame = tk.Frame(root); restore_frame.pack(pady=2)
+    restore_frame = tk.Frame(clean_tab, bg=GUI_COLORS["background"]); restore_frame.pack(pady=2)
     tk.Checkbutton(restore_frame, variable=restore_before_var,
-                   text="Create restore point before cleanup").pack(side="left", padx=6)
+                   font=("Segoe UI", 12), bg=GUI_COLORS["background"],
+                   fg=GUI_COLORS["text"],
+                   text="Make a safety restore point before cleaning "
+                        "(recommended)").pack(side="left", padx=6)
     tk.Checkbutton(restore_frame, variable=restore_after_var,
-                   text="…and after cleanup").pack(side="left", padx=6)
-    tk.Label(root, text="Restore points need administrator rights + System "
-                        "Protection on. If one fails, you'll be asked before "
-                        "anything is erased.").pack(pady=1)
-    av_status = tk.Label(root, wraplength=720, justify="center",
-        text="Companion scanner, not a replacement for Windows Security. Checking virus database…")
-    av_status.pack(pady=2)
+                   font=("Segoe UI", 12), bg=GUI_COLORS["background"],
+                   fg=GUI_COLORS["text"],
+                   text="\u2026and after cleaning").pack(side="left", padx=6)
+    tk.Label(clean_tab, font=("Segoe UI", 11), wraplength=800,
+             bg=GUI_COLORS["background"], fg=GUI_COLORS["muted"],
+             text="A restore point lets Windows undo changes. It needs "
+                  "administrator rights; if it cannot be made, we will "
+                  "ask you before anything is removed.").pack(pady=1)
+    av_status = tk.Label(protect_tab, wraplength=800, justify="left",
+        font=("Segoe UI", 12), bg=GUI_COLORS["background"],
+        fg=GUI_COLORS["muted"],
+        text="Checking virus protection\u2026")
+    av_status.pack(fill="x", padx=14, pady=4)
     use_clamscan_var = tk.BooleanVar(value=True)
     install_btn = None
     def av_status_text(antivirus, r=None):
@@ -831,12 +1019,20 @@ def run_gui():
                     messagebox.showwarning("Scan findings", incomplete + "\n\n".join(lines))
             root.after(0, done)
         threading.Thread(target=work, daemon=True).start()
-    av_frame = tk.Frame(root); av_frame.pack(pady=2)
-    tk.Button(av_frame, text="Update virus database (FreshClam)",
-              command=lambda: av_update(force=True)).pack(side="left", padx=4)
-    tk.Button(av_frame, text="🦠 Virus-scan a folder…", command=av_scan).pack(side="left", padx=4)
+    av_frame = tk.Frame(protect_tab, bg=GUI_COLORS["background"])
+    av_frame.pack(fill="x", padx=14, pady=6)
+    tk.Button(av_frame, text="Check a folder for viruses\u2026",
+              font=("Segoe UI", 12, "bold"), command=av_scan).pack(
+                  side="left", padx=4, ipady=4)
+    tk.Button(av_frame, text="Update virus protection",
+              font=("Segoe UI", 12),
+              command=lambda: av_update(force=True)).pack(
+                  side="left", padx=4, ipady=4)
     tk.Checkbutton(av_frame, variable=use_clamscan_var,
-                   text="Use ClamAV engine (bundled if present)").pack(side="left", padx=4)
+                   font=("Segoe UI", 11), bg=GUI_COLORS["background"],
+                   fg=GUI_COLORS["muted"],
+                   text="Use the full ClamAV scanner (recommended)").pack(
+                       side="left", padx=4)
     def show_about():
         import antivirus
         win = tk.Toplevel(root)
@@ -847,7 +1043,7 @@ def run_gui():
         txt.insert("1.0", antivirus.about_text())
         txt.config(state="disabled")
         tk.Button(win, text="Close", command=win.destroy).pack(pady=(0, 10))
-    tk.Button(av_frame, text="About / licenses",
+    tk.Button(av_frame, text="About / licenses", font=("Segoe UI", 11),
               command=show_about).pack(side="left", padx=4)
     def do_repair():
         def work():
@@ -858,24 +1054,25 @@ def run_gui():
                 msg = f"Repair failed: {e}"
             root.after(0, lambda: messagebox.showinfo(
                 "Repair / reinstall", msg + "\n\nYour quarantine and "
-                "virus database were kept. Press Update virus database "
+                "virus database were kept. Press Update virus protection "
                 "to re-verify definitions."))
             refresh_status_panel()
         threading.Thread(target=work, daemon=True).start()
-    tk.Button(av_frame, text="Repair / reinstall",
+    tk.Button(av_frame, text="Fix protection files", font=("Segoe UI", 11),
               command=do_repair).pack(side="left", padx=4)
     def show_bloatware():
         # 1-click bloatware: detect -> tick known -> confirm + restore
         # point -> uninstall. Ambiguous = report-only (disabled tick).
-        win = tk.Toplevel(root); win.title("Pre-installed bloatware")
+        win = tk.Toplevel(root); win.title("Unwanted pre-installed apps")
         win.geometry("680x560")
-        tk.Label(win, wraplength=640, justify="left", text=
-            "Detected OEM / trial / adware apps. Tick known bloatware to "
-            "uninstall it. Ambiguous items (security trials, OEM support "
-            "tools) are report-only - uninstall those manually if you "
-            "are sure. System-critical apps are never listed.").pack(padx=10, pady=8)
+        tk.Label(win, wraplength=640, justify="left", font=("Segoe UI", 12), text=
+            "These apps came pre-installed or are trial offers. Tick the "
+            "ones you want gone. Items marked \'report only\' cannot be "
+            "removed here - they might be needed, so remove those "
+            "yourself only if you are sure. Important Windows apps are "
+            "never listed.").pack(padx=10, pady=8)
         frame = tk.Frame(win); frame.pack(fill="both", expand=True, padx=10)
-        status_b = tk.Label(win, text="Scanning installed apps…")
+        status_b = tk.Label(win, font=("Segoe UI", 12), text="Looking at your installed apps\u2026")
         status_b.pack(pady=4)
         vars_b, items_b = {}, []
         def work():
@@ -893,11 +1090,11 @@ def run_gui():
                     row = tk.Frame(frame); row.pack(fill="x", pady=2)
                     v = tk.BooleanVar(value=False)  # nothing auto-ticked (team)
                     vars_b[id(it)] = v
-                    cb = tk.Checkbutton(row, variable=v)
+                    cb = tk.Checkbutton(row, variable=v, font=("Segoe UI", 12))
                     if it.report_only: cb.config(state="disabled")
                     cb.pack(side="left")
                     tag = it.category + ("" if it.tickable else " — report only")
-                    tk.Label(row, anchor="w", text=f"{it.display}  [{tag}]  ({it.source})").pack(side="left")
+                    tk.Label(row, anchor="w", font=("Segoe UI", 12), text=f"{it.display}  [{tag}]").pack(side="left")
                 if found:
                     status_b.config(text=f"{sum(i.tickable for i in found)} tickable, "
                         f"{sum(i.report_only for i in found)} report-only.")
@@ -908,9 +1105,10 @@ def run_gui():
             if not ticked:
                 messagebox.showinfo("Bloatware", "Nothing ticked."); return
             names = "\n".join("• " + i.display for i in ticked)
-            if not messagebox.askyesno("Uninstall bloatware?",
-                    f"Uninstall {len(ticked)} app(s)?\n\n{names}\n\n"
-                    "A restore point will be created first."):
+            if not messagebox.askyesno("Remove these apps?",
+                    f"Remove {len(ticked)} app(s)?\n\n{names}\n\n"
+                    "A safety restore point will be made first. If that "
+                    "fails, nothing will be removed."):
                 return
             def run():
                 import bloatware
@@ -928,14 +1126,28 @@ def run_gui():
                 root.after(0, lambda: messagebox.showinfo("Bloatware", msg))
             threading.Thread(target=run, daemon=True).start()
         btns = tk.Frame(win); btns.pack(pady=8)
-        tk.Button(btns, text="🗑 Erase ticked bloatware", command=do_erase,
-                  font=("Segoe UI", 11, "bold")).pack(side="left", padx=6)
+        tk.Button(btns, text="Remove ticked apps", command=do_erase,
+                  font=("Segoe UI", 13, "bold"),
+                  bg=GUI_COLORS["danger_background"],
+                  fg=GUI_COLORS["danger_text"]).pack(side="left", padx=6, ipady=4)
         tk.Button(btns, text="Close", command=win.destroy).pack(side="left", padx=6)
-    tk.Button(av_frame, text="Pre-installed bloatware",
-              command=show_bloatware).pack(side="left", padx=4)
+    bloat_frame.pack(fill="x", padx=14, pady=(6, 4))
+    tk.Label(bloat_frame, text="Unwanted pre-installed apps (bloatware)",
+             font=("Segoe UI", 13, "bold"), bg=GUI_COLORS["background"],
+             fg=GUI_COLORS["text"]).pack(anchor="w", padx=10, pady=(8, 0))
+    tk.Label(bloat_frame, font=("Segoe UI", 11), wraplength=780,
+             justify="left", bg=GUI_COLORS["background"],
+             fg=GUI_COLORS["muted"],
+             text="Trial offers and extra apps you never asked for. "
+                  "You tick what to remove, confirm the list, and a "
+                  "safety restore point is made first.").pack(
+                      anchor="w", padx=10)
+    tk.Button(bloat_frame, text="Check for unwanted pre-installed apps",
+              font=("Segoe UI", 12, "bold"), command=show_bloatware).pack(
+                  anchor="w", padx=10, pady=(4, 10), ipady=4)
     # --- ChatGPT gaps: quarantine recovery / update transparency /
     # Trust & Safety onboarding / admin transparency ---
-    trust_frame = tk.Frame(root); trust_frame.pack(pady=2)
+    trust_frame = tk.Frame(protect_tab, bg=GUI_COLORS["background"]); trust_frame.pack(fill="x", padx=14, pady=6)
     def show_text_window(title, text, geometry="680x560"):
         win = tk.Toplevel(root); win.title(title); win.geometry(geometry)
         txt = tk.Text(win, wrap="word"); txt.pack(fill="both", expand=True, padx=10, pady=10)
@@ -1042,7 +1254,7 @@ def run_gui():
                 def dl():
                     import updater
                     from pathlib import Path as _P
-                    dest = _P.home() / "Downloads" / "pc-junk-cleaner-antivirus-update"
+                    dest = _P.home() / "Downloads" / "magic-eraser-update"
                     path, report = updater.download_and_verify_report(info, dest)
                     def done():
                         if path is None:
@@ -1063,14 +1275,13 @@ def run_gui():
                 threading.Thread(target=dl, daemon=True).start()
             root.after(0, offer)
         threading.Thread(target=work, daemon=True).start()
-    tk.Button(trust_frame, text="Quarantine recovery",
-              command=show_quarantine).pack(side="left", padx=4)
-    tk.Button(trust_frame, text="Check for app updates",
-              command=check_app_update).pack(side="left", padx=4)
-    tk.Button(trust_frame, text="Trust & Safety",
-              command=lambda: show_onboarding(mark_seen=False)).pack(side="left", padx=4)
-    tk.Button(trust_frame, text="Why admin rights?",
-              command=show_privilege).pack(side="left", padx=4)
+    for _text, _cmd in (
+            ("Files set aside (quarantine)", show_quarantine),
+            ("Check for app updates", check_app_update),
+            ("Trust & Safety", lambda: show_onboarding(mark_seen=False)),
+            ("Why might it ask for admin rights?", show_privilege)):
+        tk.Button(trust_frame, text=_text, font=("Segoe UI", 11),
+                  command=_cmd).pack(side="left", padx=4, ipady=3)
     # First-run onboarding (once per onboarding version).
     try:
         import trust as _t
@@ -1082,25 +1293,41 @@ def run_gui():
     av_update()  # update-on-open via FreshClam if DB stale (>24h), fail-closed
     threading.Thread(target=lambda: __import__('bloatware').update_db(),
                      daemon=True).start()  # bloatware DB if stale (>7d)
-    progress = ttk.Progressbar(root, mode="determinate", maximum=100)
-    progress.pack(fill="x", padx=14, pady=2)
-    status = tk.Label(root, text="Ready to scan. Press Scan — nothing will be deleted.")
-    status.pack(pady=2)
-
-    tk.Label(root, text="Skipped items and reasons:", anchor="w").pack(fill="x", padx=14)
-    skip_box = tk.Text(root, height=4, wrap="word")
+    tk.Label(advanced_frame, text="Skipped items and reasons (advanced):",
+             font=("Segoe UI", 11, "bold"), anchor="w",
+             bg=GUI_COLORS["background"], fg=GUI_COLORS["text"]).pack(
+                 fill="x", padx=8)
+    skip_box = tk.Text(advanced_frame, height=5, wrap="word",
+                       font=("Segoe UI", 10))
     # Not expand=True: Scan/Erase buttons below must stay on-screen at
     # default size (Antigravity remaining UX critical).
-    skip_box.pack(fill="x", padx=14, pady=(0, 6))
+    skip_box.pack(fill="x", padx=8, pady=(0, 6))
     skip_box.insert("1.0", "Skips will be listed here after scanning/erasing.")
     skip_box.config(state="disabled")
 
     def ticked():
         return {k for k, v in tick_vars.items() if v.get()}
 
+    def refresh_primary():
+        _c, _items, total = selection_summary(cats, ticked())
+        text, enabled = primary_action_state(
+            state["scanned"], len(ticked()), state["busy"], total)
+        primary_btn.config(text=text,
+                           state="normal" if enabled else "disabled")
+
+    def primary_action():
+        # One big button: scan first, then clean (with confirmation).
+        if state["scanned"] and ticked():
+            confirm_and_erase()
+        else:
+            do_scan()
+
     def update_total():
         _c, items, total = selection_summary(cats, ticked())
-        total_label.config(text=f"Ticked: {items} items, about {fmt(total)}")
+        total_label.config(
+            text=(f"Selected: {items} items, about {fmt(total)}"
+                  if ticked() else "Selected: nothing yet"))
+        refresh_primary()
 
     def show_skips():
         lines = []
@@ -1114,14 +1341,17 @@ def run_gui():
         skip_box.config(state="disabled")
 
     def set_busy(busy):
-        for b in (scan_btn, erase_btn, safe_btn, clear_btn):
+        state["busy"] = busy
+        for b in (scan_btn, safe_btn, clear_btn, *hardening_buttons):
             b.config(state="disabled" if busy else "normal")
+        refresh_primary()
 
     def do_scan():
         set_busy(True); progress.config(value=0)
         def work():
             for i, cat in enumerate(cats):
-                root.after(0, status.config, {"text": f"Checking {cat.label}…"})
+                root.after(0, status.config,
+                           {"text": f"Looking at {plain_category_label(cat)[0].lower()}\u2026"})
                 scan_category(cat, home)
                 root.after(0, progress.config, {"value": (i + 1) * 100 // len(cats)})
             def done():
@@ -1129,43 +1359,54 @@ def run_gui():
                 for cat in cats:
                     tick_vars[cat.key].set(cat.key in defaults)
                     items, size = row_labels[cat.key]
-                    items.config(text="—" if cat.key == "recycle_bin" else str(len(cat.files)))
+                    items.config(text=("size only" if cat.key == "recycle_bin"
+                                       else "report only" if cat.report_only
+                                       else f"{len(cat.files)} items"))
                     size.config(text=fmt(cat.total_bytes))
+                state["scanned"] = True
                 update_total(); show_skips(); set_busy(False)
-                grand = sum(c.total_bytes for c in cats)
-                status.config(text=f"Scan complete. Found about {fmt(grand)}. "
-                                   "Nothing has been deleted. Tick categories, then erase.")
+                grand = sum(c.total_bytes for c in cats if not c.report_only)
+                status.config(text=f"Done looking. Found about {fmt(grand)} "
+                                   "you could clean. Nothing has been "
+                                   "deleted - check the ticks, then press "
+                                   "Clean now.")
             root.after(0, done)
         threading.Thread(target=work, daemon=True).start()
 
     def confirm_and_erase():
         chosen = ticked()
         if not chosen:
-            messagebox.showinfo("Nothing ticked", "Tick at least one category first.")
+            messagebox.showinfo("Nothing ticked", "Tick at least one item first.")
             return
         # Custom confirmation listing ticked categories + total; Recycle Bin
         # needs its own extra acknowledgement tickbox.
-        dlg = tk.Toplevel(root); dlg.title("Confirm erase"); dlg.transient(root)
+        dlg = tk.Toplevel(root); dlg.title("Check before cleaning"); dlg.transient(root)
         dlg.grab_set(); dlg.geometry("560x420")
         rp = []
         if restore_before_var.get():
             rp.append("before")
         if restore_after_var.get():
             rp.append("after")
-        rp_line = ("\n\nRestore point: " + " + ".join(rp) + " cleanup."
-                   if rp else "\n\nRestore point: none.")
+        rp_line = ("\n\nSafety restore point: " + " + ".join(rp) + " cleaning."
+                   if rp else "\n\nSafety restore point: none.")
         tk.Label(dlg, text=confirmation_text(cats, chosen) + rp_line, justify="left",
+                 font=("Segoe UI", 12),
                  anchor="nw", wraplength=520).pack(fill="both", expand=True, padx=12, pady=10)
         ack = tk.BooleanVar(value="recycle_bin" not in chosen)
         if "recycle_bin" in chosen:
             tk.Checkbutton(dlg, variable=ack, wraplength=520, justify="left",
+                           font=("Segoe UI", 12),
                            text="I understand emptying the Recycle Bin is permanent "
                                 "and those files cannot be restored.",
                            command=lambda: erase_confirm.config(
                                state="normal" if ack.get() else "disabled")).pack(padx=12)
         btns = tk.Frame(dlg); btns.pack(pady=10)
-        tk.Button(btns, text="Keep them", width=16, command=dlg.destroy).pack(side="left", padx=6)
-        erase_confirm = tk.Button(btns, text="Erase ticked categories", width=24,
+        tk.Button(btns, text="Keep them", width=16, font=("Segoe UI", 12),
+                  command=dlg.destroy).pack(side="left", padx=6)
+        erase_confirm = tk.Button(btns, text="Yes, clean now", width=24,
+                                  font=("Segoe UI", 13, "bold"),
+                                  bg=GUI_COLORS["danger_background"],
+                                  fg=GUI_COLORS["danger_text"],
                                   state="normal" if ack.get() else "disabled",
                                   command=lambda: (dlg.destroy(), do_erase(chosen)))
         erase_confirm.pack(side="left", padx=6)
@@ -1214,10 +1455,12 @@ def run_gui():
                 root.after(0, aborted)
                 return
             def done():
-                show_skips(); set_busy(False)
-                status.config(text=f"Finished. Removed {deleted} items "
+                state["scanned"] = False
+                show_skips(); set_busy(False); progress.config(value=100)
+                status.config(text=f"All done. Removed {deleted} items "
                                    f"(about {fmt(freed)}); skipped {skipped}. "
-                                   f"Report saved to: {log_path}. Press Scan to refresh.")
+                                   f"Report saved to: {log_path}. "
+                                   "Press Scan my PC to look again.")
                 messagebox.showinfo("Cleanup finished",
                                     f"Removed: {deleted}\nSkipped: {skipped}\n"
                                     f"Estimated space freed: {fmt(freed)}\n"
@@ -1226,22 +1469,216 @@ def run_gui():
             root.after(0, done)
         threading.Thread(target=work, daemon=True).start()
 
-    btns = tk.Frame(root); btns.pack(pady=8)
-    scan_btn = tk.Button(btns, text="Scan", width=16, command=do_scan)
-    scan_btn.pack(side="left", padx=4)
-    safe_btn = tk.Button(btns, text="Tick safe categories", width=20,
+    # --- Protect: security hardening checklist ---
+    # Plain status per item (Good / Needs attention / Can't check).
+    # Only safe reversible fixes are tickable; risky/admin items are
+    # report-only with guidance. Applying needs confirmation AND a
+    # successful safety restore point (enforced in hardening.py).
+    import hardening as _hardening
+    tk.Label(protect_tab, text="Make this PC safer",
+             font=("Segoe UI", 14, "bold"), bg=GUI_COLORS["background"],
+             fg=GUI_COLORS["text"]).pack(anchor="w", padx=14, pady=(10, 2))
+    tk.Label(protect_tab, font=("Segoe UI", 12), wraplength=800,
+             justify="left", bg=GUI_COLORS["background"],
+             fg=GUI_COLORS["muted"],
+             text="Tick a safe fix and press the big button below. "
+                  "Items you cannot tick are check-only: we explain "
+                  "what to do, but we never change Defender, firewall, "
+                  "encryption, or administrator settings for you.").pack(
+                      anchor="w", padx=14, pady=(0, 6))
+    hardening_outer = tk.Frame(protect_tab, relief="groove", borderwidth=1,
+                               bg=GUI_COLORS["background"])
+    hardening_outer.pack(fill="both", expand=True, padx=14, pady=4)
+    hardening_canvas = tk.Canvas(hardening_outer, height=240,
+                                 highlightthickness=0,
+                                 bg=GUI_COLORS["background"])
+    hardening_scroll = ttk.Scrollbar(hardening_outer, orient="vertical",
+                                     command=hardening_canvas.yview)
+    hardening_canvas.configure(yscrollcommand=hardening_scroll.set)
+    hardening_scroll.pack(side="right", fill="y")
+    hardening_canvas.pack(side="left", fill="both", expand=True)
+    hardening_frame = tk.Frame(hardening_canvas, bg=GUI_COLORS["background"])
+    hardening_window = hardening_canvas.create_window(
+        (0, 0), window=hardening_frame, anchor="nw")
+    hardening_frame.bind("<Configure>", lambda e: hardening_canvas.configure(
+        scrollregion=hardening_canvas.bbox("all")))
+    hardening_canvas.bind("<Configure>", lambda e: hardening_canvas.itemconfigure(
+        hardening_window, width=e.width))
+    _status_colors = {_hardening.GOOD: "#137333",
+                      _hardening.NEEDS_ATTENTION: "#B3261E",
+                      _hardening.CANT_CHECK: GUI_COLORS["muted"]}
+    hardening_vars, hardening_rows = {}, {}
+    for item in _hardening.ITEMS:
+        row = tk.Frame(hardening_frame, bg=GUI_COLORS["background"])
+        row.pack(fill="x", padx=8, pady=5)
+        row.columnconfigure(0, weight=1)
+        var = tk.BooleanVar(value=False)
+        hardening_vars[item.key] = var
+        cb = tk.Checkbutton(
+            row, variable=var, text=item.label, anchor="w",
+            font=("Segoe UI", 13), wraplength=520, justify="left",
+            bg=GUI_COLORS["background"], fg=GUI_COLORS["text"],
+            activebackground=GUI_COLORS["background"],
+            state="disabled")  # enabled after check, safe items only
+        cb.grid(row=0, column=0, sticky="w")
+        status_label = tk.Label(row, text="Checking\u2026",
+                                font=("Segoe UI", 12, "bold"),
+                                bg=GUI_COLORS["background"],
+                                fg=GUI_COLORS["muted"])
+        status_label.grid(row=0, column=1, sticky="e", padx=(8, 4))
+        detail_label = tk.Label(
+            row, text=item.help, font=("Segoe UI", 11), anchor="w",
+            wraplength=620, justify="left", bg=GUI_COLORS["background"],
+            fg=GUI_COLORS["muted"])
+        detail_label.grid(row=1, column=0, columnspan=2, sticky="w",
+                          padx=(28, 0))
+        hardening_rows[item.key] = (cb, status_label, detail_label)
+    hardening_previous = {}
+    def refresh_hardening():
+        def work():
+            try:
+                results = _hardening.check_all()
+            except Exception:
+                results = []
+            def done():
+                for result in results:
+                    item = _hardening.ITEMS_BY_KEY[result.key]
+                    cb, status_label, detail_label = hardening_rows[result.key]
+                    status_label.config(
+                        text=result.status_text,
+                        fg=_status_colors[result.status])
+                    detail_label.config(
+                        text=f"{result.detail} {item.help}")
+                    tickable = item.tickable and result.status != _hardening.GOOD
+                    cb.config(state="normal" if tickable else "disabled")
+                    if not tickable:
+                        hardening_vars[result.key].set(False)
+            root.after(0, done)
+        threading.Thread(target=work, daemon=True).start()
+    def _hardening_restore_point():
+        return ensure_restore_point("before", log_file_path(),
+                                    required=True)
+    def confirm_and_apply_hardening():
+        keys = [k for k, v in hardening_vars.items() if v.get()]
+        if not keys:
+            messagebox.showinfo(
+                "Nothing ticked",
+                "Tick at least one safe fix first. Check-only items "
+                "cannot be changed by this app.")
+            return
+        names = "\n".join(
+            "\u2022 " + _hardening.ITEMS_BY_KEY[k].label for k in keys)
+        if not messagebox.askyesno(
+                "Apply these safety fixes?",
+                f"Apply {len(keys)} safe fix(es)?\n\n{names}\n\n"
+                "A safety restore point will be made first. If that "
+                "fails, nothing will be changed. These fixes can be "
+                "undone afterwards."):
+            return
+        set_busy(True)
+        def work():
+            outcome = _hardening.apply_selected(
+                keys, confirmed=True,
+                restore_point=_hardening_restore_point)
+            def done():
+                set_busy(False)
+                if outcome.refused:
+                    messagebox.showwarning("Nothing was changed",
+                                           outcome.refused)
+                    return
+                hardening_previous.clear()
+                hardening_previous.update(outcome.previous)
+                undo_hardening_btn.config(
+                    state="normal" if hardening_previous else "disabled")
+                msg = (f"Applied {len(outcome.applied)} safety fix(es).")
+                if outcome.errors:
+                    msg += "\nCould not apply: " + ", ".join(
+                        f"{k} ({e})" for k, e in outcome.errors.items())
+                messagebox.showinfo("Safety fixes", msg)
+                refresh_hardening()
+            root.after(0, done)
+        threading.Thread(target=work, daemon=True).start()
+    def confirm_and_undo_hardening():
+        if not hardening_previous:
+            return
+        if not messagebox.askyesno(
+                "Undo safety fixes?",
+                "Put the ticked safety settings back how they were?\n\n"
+                "A safety restore point will be made first. If that "
+                "fails, nothing will be changed."):
+            return
+        set_busy(True)
+        previous = dict(hardening_previous)
+        def work():
+            outcome = _hardening.undo_selected(
+                previous, confirmed=True,
+                restore_point=_hardening_restore_point)
+            def done():
+                set_busy(False)
+                if outcome.refused:
+                    messagebox.showwarning("Nothing was changed",
+                                           outcome.refused)
+                    return
+                hardening_previous.clear()
+                undo_hardening_btn.config(state="disabled")
+                messagebox.showinfo(
+                    "Safety fixes",
+                    f"Undid {len(outcome.applied)} safety fix(es).")
+                refresh_hardening()
+            root.after(0, done)
+        threading.Thread(target=work, daemon=True).start()
+    apply_hardening_btn = tk.Button(
+        protect_tab, text="Apply ticked safety fixes",
+        font=("Segoe UI", 14, "bold"), height=2,
+        bg=GUI_COLORS["primary_background"], fg=GUI_COLORS["primary_text"],
+        activebackground=GUI_COLORS["primary_background"],
+        activeforeground=GUI_COLORS["primary_text"],
+        command=confirm_and_apply_hardening)
+    apply_hardening_btn.pack(fill="x", padx=14, pady=(6, 4))
+    hardening_btns = tk.Frame(protect_tab, bg=GUI_COLORS["background"])
+    hardening_btns.pack(pady=(0, 8))
+    check_hardening_btn = tk.Button(
+        hardening_btns, text="Check again", font=("Segoe UI", 12),
+        command=refresh_hardening)
+    check_hardening_btn.pack(side="left", padx=4, ipady=3)
+    undo_hardening_btn = tk.Button(
+        hardening_btns, text="Undo last safety fixes",
+        font=("Segoe UI", 12), state="disabled",
+        command=confirm_and_undo_hardening)
+    undo_hardening_btn.pack(side="left", padx=4, ipady=3)
+    hardening_buttons = [apply_hardening_btn, check_hardening_btn]
+    refresh_hardening()
+
+    btns = tk.Frame(clean_tab, bg=GUI_COLORS["background"])
+    btns.pack(pady=8)
+    scan_btn = tk.Button(btns, text="Scan again", font=("Segoe UI", 12),
+                         command=do_scan)
+    scan_btn.pack(side="left", padx=4, ipady=3)
+    safe_btn = tk.Button(btns, text="Tick safe choices", font=("Segoe UI", 12),
                          command=lambda: ([tick_vars[c.key].set(c.key in default_ticked(cats))
                                            for c in cats], update_total()))
-    safe_btn.pack(side="left", padx=4)
-    clear_btn = tk.Button(btns, text="Untick all", width=14,
+    safe_btn.pack(side="left", padx=4, ipady=3)
+    clear_btn = tk.Button(btns, text="Untick all", font=("Segoe UI", 12),
                           command=lambda: ([v.set(False) for v in tick_vars.values()],
                                            update_total()))
-    clear_btn.pack(side="left", padx=4)
-    erase_btn = tk.Button(root, text="🗑  Erase ticked categories",
-                          font=("Segoe UI", 14, "bold"), bg="#c0392b", fg="white",
-                          activebackground="#96281b", activeforeground="white",
-                          height=2, command=confirm_and_erase)
-    erase_btn.pack(fill="x", padx=14, pady=(0, 12))
+    clear_btn.pack(side="left", padx=4, ipady=3)
+    advanced_shown = {"on": False}
+    def toggle_advanced():
+        advanced_shown["on"] = not advanced_shown["on"]
+        if advanced_shown["on"]:
+            advanced_frame.pack(fill="x", padx=14, pady=(0, 8))
+            advanced_btn.config(text="Hide advanced details")
+        else:
+            advanced_frame.pack_forget()
+            advanced_btn.config(text="Show advanced details")
+    advanced_btn = tk.Button(clean_tab, text="Show advanced details",
+                             font=("Segoe UI", 11), command=toggle_advanced)
+    advanced_btn.pack(pady=(0, 8))
+    tk.Label(root, text=TRADEMARK_DISCLAIMER, font=("Segoe UI", 9),
+             wraplength=840, justify="center",
+             bg=GUI_COLORS["background"], fg=GUI_COLORS["muted"]).pack(
+                 padx=14, pady=(0, 10))
+    refresh_primary()
     root.mainloop()
     return 0
 

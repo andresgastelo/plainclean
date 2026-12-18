@@ -5,7 +5,7 @@ ClamAV for Windows** tree from this folder. The binaries are
 **gitignored and never committed** — this README and
 `clamav/.gitkeep` are the only tracked files here. Populate the
 folder on the Windows build machine before running
-`pyinstaller pc-junk-cleaner-antivirus.spec` (the spec refuses to
+`pyinstaller magic-eraser.spec` (the spec refuses to
 build an antivirus exe without it).
 
 ## Populate

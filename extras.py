@@ -181,7 +181,7 @@ def browser_extensions(home=None):
     return {"report_only": True, "extensions": out}
 
 # --- Alfred: scheduled scan task (explicit opt-in only) ---
-def scheduled_task_command(exe_path, time_hhmm="03:00", task_name="PC-Junk-Cleaner-Antivirus-Scan"):
+def scheduled_task_command(exe_path, time_hhmm="03:00", task_name="Magic-Eraser-Scan"):
     if not re.fullmatch(r"\d{2}:\d{2}", time_hhmm):
         raise ValueError("time must be HH:MM")
     return ["schtasks", "/Create", "/TN", task_name, "/SC", "WEEKLY",

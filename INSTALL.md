@@ -1,6 +1,8 @@
-# Installing PC Junk Cleaner Antivirus
+# Installing Magic Eraser for PC
 
-PC Junk Cleaner Antivirus (MIT, see `LICENSE`) is a junk-file cleaner
+> Magic Eraser for PC is an independent open-source project. It is not affiliated with, sponsored by, or endorsed by The Procter & Gamble Company (P&G). MAGIC ERASER and MR. CLEAN are trademarks of P&G; this software is not a P&G product.
+
+Magic Eraser for PC (MIT, see `LICENSE`) is a junk-file cleaner
 plus a second-opinion virus scanner. Antivirus database updates and
 the optional real-engine scan use **ClamAV** — a separate program by
 Cisco Talos, licensed under GPLv2 (see `THIRD_PARTY_NOTICES.md`).
@@ -8,13 +10,13 @@ Keep Microsoft Defender on — this app does not replace it.
 
 ## Recommended: single-file all-in-one exe (no install steps)
 
-Download `PC-Junk-Cleaner-Antivirus.exe` and double-click it. That
+Download `Magic-Eraser.exe` and double-click it. That
 is all: the exe bundles an unmodified official ClamAV under
 `vendor/clamav`, so there is nothing to install and no separate
 ClamAV setup.
 
 - **First open:** the app extracts its bundled ClamAV to
-  `%LOCALAPPDATA%\PC-Junk-Cleaner-Antivirus\vendor\clamav`
+  `%LOCALAPPDATA%\Magic-Eraser\vendor\clamav`
   (stable copy; the exe's own temp extraction is deleted on exit)
   and automatically downloads the virus database via bundled
   FreshClam from the official mirror (first download ~200 MB, needs
@@ -27,7 +29,7 @@ ClamAV setup.
   the ClamAV GPLv2 notices and source-code offer
   (https://www.clamav.net). ClamAV is not rebranded or modified.
 - **Removing it:** delete the exe; optionally delete
-  `%LOCALAPPDATA%\PC-Junk-Cleaner-Antivirus\` (extracted ClamAV,
+  `%LOCALAPPDATA%\Magic-Eraser\` (extracted ClamAV,
   database, quarantine, logs). A system ClamAV, if you have one, is
   untouched.
 - SmartScreen may warn until releases are code-signed and reputation
@@ -42,8 +44,8 @@ https://www.clamav.net/downloads.
 
 ## Option 1 (secondary): Windows installer (Inno Setup)
 
-1. Run `PC-Junk-Cleaner-Antivirus-Setup.exe` (administrator rights are
-   required; it installs to `C:\Program Files\PC Junk Cleaner
+1. Run `Magic-Eraser-Setup.exe` (administrator rights are
+   required; it installs to `C:\Program Files\Magic Eraser for PC
    Antivirus` by default).
 2. Read the MIT license page and the third-party notices page
    (ClamAV GPLv2 summary).
@@ -69,11 +71,11 @@ https://www.clamav.net/downloads.
 
 ```powershell
 # App only - downloads nothing:
-.\PC-Junk-Cleaner-Antivirus-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+.\Magic-Eraser-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
 
 # App + official ClamAV. /TASKS=installclamav is the explicit consent;
 # without it, a silent install never downloads anything:
-.\PC-Junk-Cleaner-Antivirus-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=installclamav
+.\Magic-Eraser-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=installclamav
 ```
 
 ## Option 2 (secondary): PowerShell fallback (`installer\install.ps1`)
@@ -95,7 +97,7 @@ powershell -ExecutionPolicy Bypass -File installer\install.ps1 -Silent -InstallC
 powershell -ExecutionPolicy Bypass -File installer\install.ps1 -Silent -InstallClamAV -ClamAVSha256 <64-hex-hash>
 
 # Custom locations / dry run:
-powershell -ExecutionPolicy Bypass -File installer\install.ps1 -AppExe C:\build\PC-Junk-Cleaner-Antivirus.exe -InstallDir "$env:LOCALAPPDATA\PC Junk Cleaner Antivirus" -WhatIf
+powershell -ExecutionPolicy Bypass -File installer\install.ps1 -AppExe C:\build\Magic-Eraser.exe -InstallDir "$env:LOCALAPPDATA\Magic Eraser for PC" -WhatIf
 ```
 
 Notes:
@@ -133,12 +135,12 @@ pip install pyinstaller
 # 1. Populate vendor\clamav from the official portable zip (verified;
 #    binaries + DLLs + COPYING license) - see vendor\README.md.
 # 2. Build the single-file all-in-one exe:
-pyinstaller pc-junk-cleaner-antivirus.spec
-# result: dist\PC-Junk-Cleaner-Antivirus.exe  (bundled ClamAV inside)
+pyinstaller magic-eraser.spec
+# result: dist\Magic-Eraser.exe  (bundled ClamAV inside)
 
 # Secondary: installer (Inno Setup 6.1+), needs dist\ exe first:
-& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer\PC-Junk-Cleaner-Antivirus.iss
-# result: installer\Output\PC-Junk-Cleaner-Antivirus-Setup.exe
+& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer\Magic-Eraser.iss
+# result: installer\Output\Magic-Eraser-Setup.exe
 ```
 
 The spec fails loudly if `vendor\clamav` is missing/incomplete
@@ -152,9 +154,9 @@ release notes: bundling triggers GPLv2 redistribution duties
 
 ## Uninstalling
 
-- **This app:** Settings → Apps → "PC Junk Cleaner Antivirus", or the
+- **This app:** Settings → Apps → "Magic Eraser for PC", or the
   uninstaller in its install folder. Your per-user data under
-  `%LOCALAPPDATA%\PC-Junk-Cleaner-Antivirus\` (signature database,
+  `%LOCALAPPDATA%\Magic-Eraser\` (signature database,
   quarantine, logs) is left in place; delete that folder manually if
   you want it gone.
 - **ClamAV:** it is a separate product with its own uninstaller

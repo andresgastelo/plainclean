@@ -1,16 +1,16 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller spec: single-file all-in-one PC Junk Cleaner Antivirus.
+"""PyInstaller spec: single-file all-in-one Magic Eraser for PC.
 
 Build (on Windows):
     pip install pyinstaller
-    pyinstaller pc-junk-cleaner-antivirus.spec
-    -> dist/PC-Junk-Cleaner-Antivirus.exe   (one file, no installer)
+    pyinstaller magic-eraser.spec
+    -> dist/Magic-Eraser.exe   (one file, no installer)
 
 The exe embeds an unmodified official ClamAV for Windows tree from
 vendor/clamav (binaries, DLLs, certs, GPL license texts) at
 vendor/clamav inside the bundle, so at runtime it is found at
 sys._MEIPASS\\vendor\\clamav, extracted on first run to
-%LOCALAPPDATA%\\PC-Junk-Cleaner-Antivirus\\vendor\\clamav, and used
+%LOCALAPPDATA%\\Magic-Eraser\\vendor\\clamav, and used
 before any system ClamAV (see antivirus.ensure_bundled_clamav /
 find_clamav_tools). FreshClam then auto-downloads the virus database
 on first open - signature databases (*.cvd/*.cld) are deliberately
@@ -107,7 +107,7 @@ exe = EXE(
     [] if ONEDIR else a.binaries,
     [] if ONEDIR else a.datas,
     [],
-    name="PC-Junk-Cleaner-Antivirus",
+    name="Magic-Eraser",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -125,4 +125,4 @@ exe = EXE(
 
 if ONEDIR:
     coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False,
-                   name="PC-Junk-Cleaner-Antivirus")
+                   name="Magic-Eraser")

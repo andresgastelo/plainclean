@@ -1,10 +1,10 @@
-; PC Junk Cleaner Antivirus - Inno Setup script
+; Magic Eraser for PC - Inno Setup script
 ; =====================================================================
 ; Build (on Windows, Inno Setup 6.1 or newer - DownloadTemporaryFile):
-;   1. Build the app first so ..\dist\PC-Junk-Cleaner-Antivirus.exe exists
+;   1. Build the app first so ..\dist\Magic-Eraser.exe exists
 ;      (see ..\INSTALL.md; PyInstaller --onefile --windowed).
-;   2. Compile:  ISCC.exe installer\PC-Junk-Cleaner-Antivirus.iss
-;      Output:    installer\Output\PC-Junk-Cleaner-Antivirus-Setup.exe
+;   2. Compile:  ISCC.exe installer\Magic-Eraser.iss
+;      Output:    installer\Output\Magic-Eraser-Setup.exe
 ;
 ; ClamAV policy (see ..\THIRD_PARTY_NOTICES.md):
 ;   * ClamAV is NOT bundled in this installer and is NOT redistributed
@@ -24,10 +24,10 @@
 ;     freshclam.exe / clamscan.exe as separate processes.
 ; =====================================================================
 
-#define MyAppName "PC Junk Cleaner Antivirus"
+#define MyAppName "Magic Eraser for PC"
 #define MyAppVersion "0.1.0"
 #define MyAppPublisher "Percy Trujillo"
-#define MyAppExeName "PC-Junk-Cleaner-Antivirus.exe"
+#define MyAppExeName "Magic-Eraser.exe"
 #define ClamAVDownloadsPage "https://www.clamav.net/downloads"
 
 [Setup]
@@ -43,7 +43,7 @@ DisableProgramGroupPage=yes
 LicenseFile=..\LICENSE
 InfoBeforeFile=..\THIRD_PARTY_NOTICES.md
 OutputDir=Output
-OutputBaseFilename=PC-Junk-Cleaner-Antivirus-Setup
+OutputBaseFilename=Magic-Eraser-Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -211,7 +211,7 @@ begin
         'not found in C:\Program Files\ClamAV afterwards.');
   except
     MsgBox('ClamAV was not installed: ' + GetExceptionMessage + #13#10#13#10 +
-      'PC Junk Cleaner Antivirus is installed, but antivirus protection ' +
+      'Magic Eraser for PC is installed, but antivirus protection ' +
       'is unavailable until ClamAV is present. You can install the ' +
       'official ClamAV for Windows yourself from ' +
       '{#ClamAVDownloadsPage} (GPLv2, by Cisco Talos) and then re-run ' +

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Signed-release update checker for PC Junk Cleaner Antivirus.
+"""Signed-release update checker for Magic Eraser for PC.
 
 Design rules (Claude security audit, 2026-12-17):
 - Updates come only from the project's official GitHub Releases.
@@ -34,10 +34,10 @@ from pathlib import Path
 
 APP_VERSION = "0.1.0"
 GITHUB_OWNER = "andresgastelo"
-GITHUB_REPO = "pc-junk-cleaner-antivirus"
+GITHUB_REPO = "magic-eraser-pc"
 EXPECTED_PUBLISHER_SUBJECT = ""  # set to SignPath Foundation subject after OSS approval; empty = Stage 1 unsigned
 REQUIRE_AUTHENTICODE = bool(EXPECTED_PUBLISHER_SUBJECT)  # two-stage: see docstring
-ASSET_NAME = "PC-Junk-Cleaner-Antivirus.exe"
+ASSET_NAME = "Magic-Eraser.exe"
 CHECKSUM_ASSET = "SHA256SUMS.txt"
 MANIFEST_ASSET = "manifest.json"
 MANIFEST_SIG_ASSET = "manifest.json.sig"
@@ -85,7 +85,7 @@ def check_for_update(opener=None) -> UpdateInfo | None:
     url = _API.format(owner=GITHUB_OWNER, repo=GITHUB_REPO)
     req = urllib.request.Request(url, headers={
         "Accept": "application/vnd.github+json",
-        "User-Agent": f"pc-junk-cleaner-antivirus/{APP_VERSION}",
+        "User-Agent": f"magic-eraser-pc/{APP_VERSION}",
     })
     try:
         open_fn = opener or urllib.request.urlopen
@@ -296,7 +296,7 @@ def update_status(opener=None) -> dict:
     url = _API.format(owner=GITHUB_OWNER, repo=GITHUB_REPO)
     req = urllib.request.Request(url, headers={
         "Accept": "application/vnd.github+json",
-        "User-Agent": f"pc-junk-cleaner-antivirus/{APP_VERSION}"})
+        "User-Agent": f"magic-eraser-pc/{APP_VERSION}"})
     try:
         open_fn = opener or urllib.request.urlopen
         with open_fn(req, timeout=15) as resp:
