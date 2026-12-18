@@ -655,8 +655,10 @@ TRADEMARK_DISCLAIMER = (
     "product.")
 GUI_SECTIONS = (
     ("Clean", "Free up space: junk files, unwanted pre-installed apps, "
-              "and turning off Copilot/OneDrive."),
-    ("Protect", "Check for viruses, make this PC safer, and block Edge."),
+              "turning off Copilot/OneDrive, and a PC check-up "
+              "(prep, repair, optimize)."),
+    ("Protect", "Check for viruses, make this PC safer, block Edge, "
+                "and check updates and USB drives."),
 )
 # key -> (plain label, one-line help). No jargon in the main view.
 PLAIN_CATEGORY_LABELS = {
@@ -1684,6 +1686,215 @@ def run_gui():
             root.after(0, done)
         threading.Thread(target=work, daemon=True).start()
 
+    # --- Tron-inspired check-up tickboxes (maintenance.py) ---
+    # Prep/Repair/Optimize/Wrap-up in Clean; Patch, event-log backup,
+    # USB report, and opt-in custom scripts in Protect. Report-first:
+    # checks are read-only, repairs/optimization are separate boxes
+    # gated by confirmation + administrator rights + a successful
+    # safety restore point (enforced in maintenance.py). Nothing is
+    # pre-ticked; custom scripts are off by default.
+    import maintenance as _maint
+    maint_vars = {}
+    maint_busy = {"on": False}
+    def confirm_and_run_maintenance(keys):
+        ticked = [k for k in keys if maint_vars[k].get()]
+        if not ticked:
+            messagebox.showinfo("Nothing ticked",
+                                "Tick at least one check first.")
+            return
+        if maint_busy["on"]:
+            messagebox.showinfo("Please wait",
+                                "A check-up is already running.")
+            return
+        names = "\n".join("• " + _maint.ITEMS_BY_KEY[k].label
+                          for k in ticked)
+        actions = [k for k in ticked
+                   if _maint.ITEMS_BY_KEY[k].kind == _maint.ACTION]
+        extra = ""
+        if actions:
+            extra = ("\n\nRepair/optimize steps are ticked. They "
+                     "need administrator rights and a safety restore "
+                     "point first (if that fails, they will not "
+                     "run), and they can take a long time.")
+        if not messagebox.askyesno(
+                "Run these checks?",
+                f"Run {len(ticked)} ticked item(s)?\n\n{names}\n\n"
+                "Checks are read-only and backups only add files "
+                "to your Documents\\Magic-Eraser-Reports folder. "
+                "Nothing is downloaded, installed, or deleted."
+                + extra):
+            return
+        maint_busy["on"] = True
+        def work():
+            outcome = _maint.run_selected(
+                ticked, confirmed=True,
+                restore_point=_ms_restore_point)
+            def done():
+                maint_busy["on"] = False
+                text = _maint.wrapup_text(outcome.results)
+                if outcome.report_path:
+                    text += f"\nReport saved to: {outcome.report_path}\n"
+                show_text_window("Check-up results", text,
+                                 geometry="760x620")
+            root.after(0, done)
+        threading.Thread(target=work, daemon=True).start()
+    def build_maintenance_frame(parent, keys, title, intro,
+                                button_text):
+        frame = tk.Frame(parent, bg=GUI_COLORS["background"],
+                         relief="groove", borderwidth=1)
+        frame.pack(fill="x", padx=14, pady=(6, 4))
+        tk.Label(frame, text=title, font=("Segoe UI", 13, "bold"),
+                 bg=GUI_COLORS["background"],
+                 fg=GUI_COLORS["text"]).pack(anchor="w", padx=10,
+                                             pady=(8, 0))
+        tk.Label(frame, font=("Segoe UI", 11), wraplength=780,
+                 justify="left", bg=GUI_COLORS["background"],
+                 fg=GUI_COLORS["muted"], text=intro).pack(
+                     anchor="w", padx=10)
+        group = None
+        for key in keys:
+            item = _maint.ITEMS_BY_KEY[key]
+            if item.group != group:
+                group = item.group
+                tk.Label(frame, text=group,
+                         font=("Segoe UI", 12, "bold"),
+                         bg=GUI_COLORS["background"],
+                         fg=GUI_COLORS["text"]).pack(
+                             anchor="w", padx=10, pady=(8, 0))
+            var = tk.BooleanVar(value=False)  # never pre-ticked
+            maint_vars[key] = var
+            tk.Checkbutton(
+                frame, variable=var, text=item.label, anchor="w",
+                font=("Segoe UI", 13), wraplength=720,
+                justify="left", bg=GUI_COLORS["background"],
+                fg=GUI_COLORS["text"],
+                activebackground=GUI_COLORS["background"]).pack(
+                    anchor="w", padx=10)
+            tk.Label(frame, text=item.help, font=("Segoe UI", 11),
+                     anchor="w", wraplength=720, justify="left",
+                     bg=GUI_COLORS["background"],
+                     fg=GUI_COLORS["muted"]).pack(
+                         anchor="w", padx=(38, 10))
+        tk.Button(frame, text=button_text,
+                  font=("Segoe UI", 12, "bold"),
+                  command=lambda: confirm_and_run_maintenance(
+                      keys)).pack(anchor="w", padx=10, pady=(8, 10),
+                                  ipady=4)
+        return frame
+    build_maintenance_frame(
+        clean_tab, _maint.CLEAN_KEYS,
+        "PC check-up (prep, repair, optimize)",
+        "Tick what to check, then press the button. Checks report "
+        "first and change nothing; repair and optimize are separate "
+        "boxes that need administrator rights, your confirmation, "
+        "and a safety restore point. Backups and the wrap-up report "
+        "go to Documents\\Magic-Eraser-Reports.",
+        "Run ticked check-up items")
+    def build_custom_scripts_frame(parent):
+        # Opt-in, off by default: the user's own scripts, shown with
+        # their SHA-256 hash, run only after confirmation showing
+        # the full hash + a restore point (enforced in
+        # maintenance.run_custom_script).
+        folder = _maint.default_custom_scripts_folder()
+        frame = tk.Frame(parent, bg=GUI_COLORS["background"],
+                         relief="groove", borderwidth=1)
+        frame.pack(fill="x", padx=14, pady=(6, 4))
+        tk.Label(frame, text="Your own scripts (advanced, off by "
+                             "default)",
+                 font=("Segoe UI", 13, "bold"),
+                 bg=GUI_COLORS["background"],
+                 fg=GUI_COLORS["text"]).pack(anchor="w", padx=10,
+                                             pady=(8, 0))
+        tk.Label(frame, font=("Segoe UI", 11), wraplength=780,
+                 justify="left", bg=GUI_COLORS["background"],
+                 fg=GUI_COLORS["muted"],
+                 text=f"Scripts you put in {folder} (.ps1, .bat, "
+                      ".cmd) can be run from here. This is off "
+                      "unless you turn it on below. Each script is "
+                      "shown with its SHA-256 hash (a fingerprint "
+                      "of the exact file); running needs your "
+                      "confirmation and a safety restore point, "
+                      "and a script that changed since listing is "
+                      "refused. Only run scripts you wrote or "
+                      "fully trust.").pack(anchor="w", padx=10)
+        optin_var = tk.BooleanVar(
+            value=_maint.CUSTOM_SCRIPTS_ENABLED_BY_DEFAULT)
+        list_frame = tk.Frame(frame, bg=GUI_COLORS["background"])
+        list_frame.pack(fill="x", padx=10, pady=4)
+        script_state = {"scripts": [], "vars": {}}
+        def refresh_scripts():
+            for widget in list_frame.winfo_children():
+                widget.destroy()
+            script_state["vars"] = {}
+            script_state["scripts"] = \
+                _maint.discover_custom_scripts(folder)
+            if not script_state["scripts"]:
+                tk.Label(list_frame, font=("Segoe UI", 11),
+                         bg=GUI_COLORS["background"],
+                         fg=GUI_COLORS["muted"],
+                         text="No scripts found in that folder yet."
+                         ).pack(anchor="w")
+            for script in script_state["scripts"]:
+                var = tk.BooleanVar(value=False)
+                script_state["vars"][script.path] = var
+                tk.Checkbutton(
+                    list_frame, variable=var, anchor="w",
+                    font=("Segoe UI", 12), wraplength=720,
+                    justify="left", bg=GUI_COLORS["background"],
+                    fg=GUI_COLORS["text"],
+                    activebackground=GUI_COLORS["background"],
+                    state="normal" if optin_var.get() else "disabled",
+                    text=f"{script.name}  (SHA-256 "
+                         f"{script.short_hash}…)").pack(anchor="w")
+            run_btn.config(state="normal" if optin_var.get()
+                           else "disabled")
+        def run_scripts():
+            ticked = [s for s in script_state["scripts"]
+                      if script_state["vars"][s.path].get()]
+            if not ticked:
+                messagebox.showinfo("Nothing ticked",
+                                    "Tick at least one script.")
+                return
+            names = "\n".join(f"• {s.name}\n  SHA-256 {s.sha256}"
+                              for s in ticked)
+            if not messagebox.askyesno(
+                    "Run your scripts?",
+                    f"Run {len(ticked)} script(s)?\n\n{names}\n\n"
+                    "A safety restore point will be made first; "
+                    "if that fails, nothing runs. A script whose "
+                    "hash no longer matches is refused."):
+                return
+            def work():
+                results = [_maint.run_custom_script(
+                    s.path, folder, s.sha256, confirmed=True,
+                    enabled=optin_var.get(),
+                    restore_point=_ms_restore_point)
+                    for s in ticked]
+                root.after(0, lambda: show_text_window(
+                    "Your scripts", _maint.wrapup_text(results),
+                    geometry="760x520"))
+            threading.Thread(target=work, daemon=True).start()
+        tk.Checkbutton(
+            frame, variable=optin_var, anchor="w",
+            font=("Segoe UI", 12, "bold"), wraplength=720,
+            justify="left", bg=GUI_COLORS["background"],
+            fg=GUI_COLORS["text"],
+            activebackground=GUI_COLORS["background"],
+            text="I understand: enable running my own scripts",
+            command=refresh_scripts).pack(anchor="w", padx=10,
+                                          pady=(6, 0))
+        btns = tk.Frame(frame, bg=GUI_COLORS["background"])
+        btns.pack(anchor="w", padx=10, pady=(4, 10))
+        tk.Button(btns, text="Refresh script list",
+                  font=("Segoe UI", 12),
+                  command=refresh_scripts).pack(side="left", ipady=3)
+        run_btn = tk.Button(btns, text="Run ticked scripts",
+                            font=("Segoe UI", 12, "bold"),
+                            state="disabled", command=run_scripts)
+        run_btn.pack(side="left", padx=6, ipady=3)
+        refresh_scripts()
+        return frame
+
     # --- Protect: security hardening checklist ---
     # Plain status per item (Good / Needs attention / Can't check).
     # Only safe reversible fixes are tickable; risky/admin items are
@@ -1877,6 +2088,18 @@ def run_gui():
         "can undo afterwards.",
         "Block Edge for my account")
     refresh_ms_apps()
+    # Patch/backup/USB check-up items live in Protect: updates and
+    # USB startup files are security-facing, and event-log backup
+    # is evidence for a technician. All report-only / copy-only.
+    build_maintenance_frame(
+        protect_tab, _maint.PROTECT_KEYS,
+        "Updates, log backup, and USB check",
+        "Tick what to check, then press the button. Update checks "
+        "only list what is waiting (nothing is downloaded or "
+        "installed), event logs are copied and never cleared, and "
+        "USB drives are only listed, never cleaned.",
+        "Run ticked safety checks")
+    build_custom_scripts_frame(protect_tab)
 
     btns = tk.Frame(clean_tab, bg=GUI_COLORS["background"])
     btns.pack(pady=8)

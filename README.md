@@ -187,6 +187,32 @@ files and Desktop/Documents/Pictures folders living inside OneDrive, and warns
 to let sync finish and keep a backup first. Sign out and back in for startup
 changes to take full effect.
 
+## PC check-up tickboxes (Tron-inspired, report-first)
+
+Inspired by the Tron script's stages (Prep / Repair / Patch / Optimize /
+Wrap-up), rebuilt to this app's safety rules. Nothing is pre-ticked.
+**Clean → "PC check-up"**: Prep (registry settings backup export, drive
+SMART health report, clock/time-sync check), Repair (read-only check
+first: `sfc /verifyonly`, DISM `/CheckHealth`, `chkdsk` with no `/f`;
+the separate repair box runs `sfc /scannow` + DISM `/RestoreHealth`
+only after confirmation, administrator rights, and a successful safety
+restore point — `chkdsk /f` is explained, never forced), Optimize
+(drive list by type, then a separate gated box that TRIMs SSDs and
+defrags spinning hard drives, skipping unknown types; pagefile is
+report-only and never changed), and Wrap-up (one plain-language report
+file). **Protect → "Updates, log backup, and USB check"**: Patch
+(Windows Update search and `winget upgrade` listing only — nothing is
+downloaded, installed, or auto-updated), event-log backup (System and
+Application logs copied to the report folder, never cleared), and a
+USB report (autorun/shortcut/program files in removable-drive roots
+are flagged, never deleted). Backups and reports go to
+`Documents\Magic-Eraser-Reports`. **Protect → "Your own scripts"** is
+opt-in and **off by default**: scripts (`.ps1`/`.bat`/`.cmd`) you put
+in `Documents\Magic-Eraser-Custom-Scripts` are listed with their
+SHA-256 hash; running one needs the opt-in on, confirmation showing
+the full hash, the hash re-checked at run time (a changed file is
+refused), and a safety restore point first.
+
 ## Pre-installed bloatware (1-click)
 **Clean** section, "Check for unwanted pre-installed apps": detects OEM/trial/adware Appx
 packages + installed programs against `bloatware_db.json` (51 curated
