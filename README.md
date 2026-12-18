@@ -98,19 +98,28 @@ PE/entropy heuristics, double-extension/autorun-location checks, and quarantine
 (malware is never auto-deleted; restore from quarantine metadata).
 Database updates use the **official FreshClam client** (integrated
 2026-12-17 after database.clamav.net returned HTTP 403 to direct downloads).
+**Single-file all-in-one exe (primary):** `pyinstaller
+pc-junk-cleaner-antivirus.spec` builds one exe bundling an unmodified
+official ClamAV under `vendor/clamav` — no installer steps for users.
+First open extracts it to
+`%LOCALAPPDATA%\PC-Junk-Cleaner-Antivirus\vendor\clamav` and
+auto-downloads the database via bundled FreshClam; see `INSTALL.md`,
+`vendor/README.md`, and the in-app About / licenses dialog (GPLv2
+notices + source offer). Installer in `installer/` is secondary.
 On open (and before scans) the app detects `freshclam.exe`/`clamscan.exe`
-(ClamAV for Windows install paths — `C:\Program Files\ClamAV`, portable
-`C:\ClamAV`, registry ConfDir/DataDir — then PATH) and, if the database is
+— bundled copy first (extracted, then `sys._MEIPASS\vendor\clamav`),
+then system install paths (`C:\Program Files\ClamAV`, portable
+`C:\ClamAV`, registry ConfDir/DataDir), then PATH — and, if the database is
 stale (>24h, throttled to one attempt per 4h), runs FreshClam once with a
 per-user `freshclam.conf` and database directory under
 `%LOCALAPPDATA%\PC-Junk-Cleaner-Antivirus\` (official mirror
 database.clamav.net only, `TestDatabases yes`, so the engine verifies
 signatures). First download is ~200 MB. The GUI shows database
-age/version/signature count. If ClamAV is **not installed**, the app fails
-closed — "Protection unavailable" plus a "Get ClamAV" button linking only to
-https://www.clamav.net/downloads. It never bundles ClamAV or uses unofficial
-mirrors. Optional real-engine scanning: tick "Use ClamAV engine if
-installed" (default) or CLI `--av-engine clamscan`; clamscan exit codes are
+age/version/signature count. If no bundled or system ClamAV exists, the app
+fails closed — "Protection unavailable" plus a "Get ClamAV" button linking
+only to https://www.clamav.net/downloads. Unofficial mirrors are never used.
+Optional real-engine scanning: tick "Use ClamAV engine (bundled if present)"
+(default) or CLI `--av-engine clamscan`; clamscan exit codes are
 handled fail-closed (0 clean, 1 infected, 2/error/timeout = error, never
 "clean"). FreshClam-produced `daily.cld` databases are loaded by the
 built-in scanner too.
@@ -131,5 +140,6 @@ execution, not security), restore refuses overwrite/system paths; system
 locations are report-only; homemade heuristics are low-confidence
 report-only indicators, never quarantine-eligible alone. Companion scanner,
 not a replacement for Windows Security. No telemetry, never auto-uploads
-samples. ClamAV databases are GPL-licensed data; this code is MIT and does
-not bundle/link ClamAV binaries.
+samples. ClamAV and its databases are GPLv2 (Cisco Talos); this code is MIT,
+never links ClamAV, and runs the bundled/system copy only as a separate
+process (see THIRD_PARTY_NOTICES.md).

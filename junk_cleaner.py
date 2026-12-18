@@ -649,7 +649,7 @@ def run_gui():
     cats = default_categories(home)
     root = tk.Tk()
     root.title("PC Junk Cleaner + Antivirus")
-    root.geometry("820x780")
+    root.geometry("820x860")
     root.minsize(640, 520)
 
     tk.Label(root, text="PC Junk Cleaner + Antivirus", font=("Segoe UI", 16, "bold")).pack(pady=(10, 2))
@@ -665,7 +665,7 @@ def run_gui():
     # FreshClam status / Scan / Erase controls are clipped off-screen.
     rows_outer = tk.Frame(root, relief="groove", borderwidth=1)
     rows_outer.pack(fill="both", expand=True, padx=14, pady=4)
-    rows_canvas = tk.Canvas(rows_outer, height=300, highlightthickness=0)
+    rows_canvas = tk.Canvas(rows_outer, height=200, highlightthickness=0)
     rows_scroll = ttk.Scrollbar(rows_outer, orient="vertical",
                                 command=rows_canvas.yview)
     rows_canvas.configure(yscrollcommand=rows_scroll.set)
@@ -718,8 +718,9 @@ def run_gui():
         tools = antivirus.find_clamav_tools()
         db = antivirus.db_status()
         if not tools["installed"]:
-            return ("Protection unavailable: ClamAV is not installed, so the virus "
-                    "database cannot be updated. Install ClamAV for Windows from "
+            return ("Protection unavailable: no bundled or system ClamAV was "
+                    "found, so the virus database cannot be updated. Use the "
+                    "all-in-one build, or install ClamAV for Windows from "
                     "the official site only: " + antivirus.CLAMAV_DOWNLOAD_URL)
         vers = ", ".join(f"{f['name']} v{f['version']}" for f in db["files"]
                          if f["version"]) or "no database yet"
@@ -727,8 +728,10 @@ def run_gui():
                else f"{db['age_hours']:.1f}h old")
         stale = " — STALE, update needed" if db["stale"] else ""
         head = f"Antivirus database: {r['status']}. " if r else ""
-        return (head + f"FreshClam: {'found' if tools['freshclam'] else 'missing'}; "
-                f"clamscan: {'found' if tools['clamscan'] else 'missing'}. "
+        origin = {"bundled": "bundled ClamAV", "system": "system ClamAV",
+                  "path": "ClamAV (PATH)"}.get(tools.get("source"), "ClamAV")
+        return (head + f"{origin}: FreshClam {'found' if tools['freshclam'] else 'missing'}; "
+                f"clamscan {'found' if tools['clamscan'] else 'missing'}. "
                 f"DB {vers} ({db['total_signatures']:,} signatures, {age}){stale}.")
     def refresh_install_btn(antivirus):
         nonlocal install_btn
@@ -741,7 +744,14 @@ def run_gui():
         def work():
             try:
                 import antivirus
-                r = antivirus.update_databases(force=force)
+                # First open (all-in-one): extract bundled ClamAV to its
+                # stable per-user folder, then auto-download the virus
+                # database via bundled FreshClam if none exists yet.
+                # Later opens: normal stale-check update. Background
+                # thread, so first-run extraction/download never freezes
+                # the window; status label reports progress/result.
+                setup = antivirus.first_run_setup(force=force)
+                r = setup["update"]
                 msg = r.get("guidance") or av_status_text(antivirus, r)
                 root.after(0, refresh_install_btn, antivirus)
             except Exception as e:
@@ -792,7 +802,7 @@ def run_gui():
                             lines.append(f"Quarantine refused: {r.path}: {e}")
                     messagebox.showinfo("Quarantined", f"{done_q} file(s) quarantined.")
                 else:
-                    messagebox.showwarning("Scan findings", "\n\n".join(lines))
+                    messagebox.showwarning("Scan findings", incomplete + "\n\n".join(lines))
             root.after(0, done)
         threading.Thread(target=work, daemon=True).start()
     av_frame = tk.Frame(root); av_frame.pack(pady=2)
@@ -800,7 +810,19 @@ def run_gui():
               command=lambda: av_update(force=True)).pack(side="left", padx=4)
     tk.Button(av_frame, text="🦠 Virus-scan a folder…", command=av_scan).pack(side="left", padx=4)
     tk.Checkbutton(av_frame, variable=use_clamscan_var,
-                   text="Use ClamAV engine if installed").pack(side="left", padx=4)
+                   text="Use ClamAV engine (bundled if present)").pack(side="left", padx=4)
+    def show_about():
+        import antivirus
+        win = tk.Toplevel(root)
+        win.title("About / licenses")
+        win.geometry("640x520")
+        txt = tk.Text(win, wrap="word")
+        txt.pack(fill="both", expand=True, padx=10, pady=10)
+        txt.insert("1.0", antivirus.about_text())
+        txt.config(state="disabled")
+        tk.Button(win, text="Close", command=win.destroy).pack(pady=(0, 10))
+    tk.Button(av_frame, text="About / licenses",
+              command=show_about).pack(side="left", padx=4)
     av_update()  # update-on-open via FreshClam if DB stale (>24h), fail-closed
     progress = ttk.Progressbar(root, mode="determinate", maximum=100)
     progress.pack(fill="x", padx=14, pady=2)
@@ -808,8 +830,10 @@ def run_gui():
     status.pack(pady=2)
 
     tk.Label(root, text="Skipped items and reasons:", anchor="w").pack(fill="x", padx=14)
-    skip_box = tk.Text(root, height=7, wrap="word")
-    skip_box.pack(fill="both", expand=True, padx=14, pady=(0, 6))
+    skip_box = tk.Text(root, height=4, wrap="word")
+    # Not expand=True: Scan/Erase buttons below must stay on-screen at
+    # default size (Antigravity remaining UX critical).
+    skip_box.pack(fill="x", padx=14, pady=(0, 6))
     skip_box.insert("1.0", "Skips will be listed here after scanning/erasing.")
     skip_box.config(state="disabled")
 

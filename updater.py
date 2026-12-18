@@ -24,6 +24,7 @@ import json
 import re
 import subprocess
 import sys
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
@@ -31,7 +32,7 @@ from pathlib import Path
 APP_VERSION = "0.1.0"
 GITHUB_OWNER = "YOUR_GITHUB_USERNAME"   # TODO(Percy): set after repo creation
 GITHUB_REPO = "pc-junk-cleaner-antivirus"
-EXPECTED_PUBLISHER = ""  # e.g. "Percy Andres Trujillo Gastelo" once validated
+EXPECTED_PUBLISHER_SUBJECT = ""  # exact SignerCertificate.Subject once validated, e.g. "CN=Percy Andres Trujillo Gastelo, O=..., L=Henderson, S=Nevada, C=US"
 ASSET_NAME = "PC-Junk-Cleaner-Antivirus.exe"
 CHECKSUM_ASSET = "SHA256SUMS.txt"
 _API = "https://api.github.com/repos/{owner}/{repo}/releases/latest"
@@ -125,16 +126,21 @@ def verify_authenticode(path: Path, runner=None) -> bool:
     lines = [ln.strip() for ln in (result.stdout or "").splitlines() if ln.strip()]
     if not lines or lines[0] != "Valid":
         return False
-    if EXPECTED_PUBLISHER:
+    if EXPECTED_PUBLISHER_SUBJECT:
         subject = lines[1] if len(lines) > 1 else ""
-        if EXPECTED_PUBLISHER.lower() not in subject.lower():
-            return False
+        if subject.strip().lower() != EXPECTED_PUBLISHER_SUBJECT.strip().lower():
+            return False  # exact subject pin, not substring (Claude audit)
     return True
 
 
 def download_and_verify(info: UpdateInfo, dest_dir: Path,
                         opener=None, runner=None) -> Path | None:
     """Download update + checksums; return path only if fully verified."""
+    for u in (info.download_url, info.checksum_url):
+        host = urllib.parse.urlparse(u).hostname or ""
+        if host not in ("github.com", "objects.githubusercontent.com",
+                        "release-assets.githubusercontent.com"):
+            return None  # download host allowlist (Antigravity review)
     dest_dir.mkdir(parents=True, exist_ok=True)
     target = dest_dir / ASSET_NAME
     open_fn = opener or urllib.request.urlopen
@@ -163,6 +169,8 @@ def launch_verified_update(path: Path) -> bool:
     """Explicit user action only. Refuses anything not verified above."""
     if str(path.resolve()) not in _verified_paths:
         return False
+    if not verify_authenticode(path):
+        return False  # re-verify immediately before launch (TOCTOU)
     if sys.platform != "win32":
         return False
     subprocess.Popen([str(path)], close_fds=True)

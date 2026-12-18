@@ -80,7 +80,7 @@ Variables:
 - `SIGNING_ACCOUNT` = your signing account name
 - `SIGNING_PROFILE` = `public-trust`
 
-Also set `EXPECTED_PUBLISHER` in `updater.py` to your validated legal name
+Also set `EXPECTED_PUBLISHER_SUBJECT` in `updater.py` to the exact certificate subject from your first signed build
 so the in-app updater rejects updates signed by anyone else.
 
 ## Step 6 — Cut a signed release
@@ -106,3 +106,16 @@ labelled **UNSIGNED** release so the pipeline can be tested end-to-end free.
 - $9.99/mo continues while the signing account exists; delete the account
   to stop billing (releases already signed stay valid via timestamping).
 - Never commit Azure secrets to the repo; OIDC means there are none to leak.
+
+## Team review notes (Gemini + Claude + Antigravity, 2026-12-17)
+- Billing starts the moment the signing account is created: finish the
+  GitHub repo + unsigned dry-run release first, create Azure account last.
+- Protect signing: repo Settings -> Environments -> create `release` with
+  yourself as required reviewer, and scope the OIDC federated credential
+  to tags/environment only, never branches or pull requests.
+- Pin GitHub Actions to commit SHAs before first signed release.
+- CI note: GitHub Windows runners have Defender on; live-EICAR-writing
+  tests will fail there. Use synthetic payloads in CI, EICAR in-memory.
+- Updater already enforces: exact publisher subject, anti-rollback
+  (remote version must be higher), GitHub-only download hosts, re-verify
+  signature immediately before launch, never auto-run.

@@ -6,3 +6,7 @@ build/
 *.log
 quarantine/
 clamav-db/
+!pc-junk-cleaner-antivirus.spec
+# Bundled ClamAV binaries: build-time only, never committed (vendor/README.md)
+vendor/clamav/*
+!vendor/clamav/.gitkeep

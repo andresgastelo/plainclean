@@ -3,12 +3,16 @@
 
 Honest scope: hash signatures + built-in YARA-like pattern rules + PE/entropy
 heuristics + suspicious-location checks. Virus-database updates go through
-the official FreshClam client when ClamAV for Windows is installed (the
-ClamAV CDN rejects direct non-FreshClam downloads with HTTP 403, and
-FreshClam/engine verification is the real integrity control — Claude C1).
-If ClamAV is absent we fail closed ("Protection unavailable") and point to
-the official clamav.net download; we never bundle ClamAV or use unofficial
-mirrors. Optional clamscan subprocess mode uses the real engine.
+the official FreshClam client. The all-in-one build bundles an unmodified
+vendor copy of ClamAV (GPLv2, by Cisco Talos; separate process, never
+linked or rebranded - see THIRD_PARTY_NOTICES.md / about_text()) under
+vendor/clamav, detected BEFORE any system ClamAV install; first run
+extracts it to a stable per-user folder and FreshClam auto-downloads the
+database. The ClamAV CDN rejects direct non-FreshClam downloads with
+HTTP 403, and FreshClam/engine verification is the real integrity
+control (Claude C1). If no bundled or system ClamAV exists we fail
+closed ("Protection unavailable") and point to the official clamav.net
+download; unofficial mirrors are never used.
 This is NOT a replacement for Microsoft Defender: no real-time monitoring.
 Malware is quarantined, never auto-deleted.
 """
@@ -20,6 +24,10 @@ from pathlib import Path
 
 CLAMAV_MIRROR = "https://database.clamav.net"
 CLAMAV_DOWNLOAD_URL = "https://www.clamav.net/downloads"
+CLAMAV_SOURCE_URL = "https://www.clamav.net"
+CLAMAV_SOURCE_REPO_URL = "https://github.com/Cisco-Talos/clamav"
+CLAMAV_GPL_URL = "https://www.gnu.org/licenses/old-licenses/gpl-2.0.html"
+APP_NAME = "PC Junk Cleaner Antivirus"
 CVD_FILES = ("main.cvd", "daily.cvd", "bytecode.cvd")
 MAX_SCAN_BYTES = 64 * 1024 * 1024
 # EICAR harmless test string, assembled to avoid flagging this source file.
@@ -183,6 +191,173 @@ def db_status(directory=None):
             "protection_available": (bool(files) and not unsigned
                 and all(f["version"] for f in files))}
 
+
+# ---------------- bundled ClamAV (all-in-one single-file build) ----------------
+# The PyInstaller spec (pc-junk-cleaner-antivirus.spec) embeds an
+# unmodified official ClamAV for Windows tree at vendor/clamav inside
+# the one-file exe, so users need no installer steps. At runtime that
+# tree appears under sys._MEIPASS (a temp dir deleted on exit, with a
+# different path every launch), so first run extracts a stable copy to
+# %LOCALAPPDATA%\PC-Junk-Cleaner-Antivirus\vendor\clamav and that
+# copy is preferred thereafter. Bundled tools are always preferred
+# over a system ClamAV install: the bundled version is the one this
+# build was tested/shipped with, and it works on PCs with no ClamAV.
+# ClamAV remains a separate GPLv2 program by Cisco Talos, run only as
+# a subprocess; see about_text() / THIRD_PARTY_NOTICES.md.
+
+def _local_appdata(environ=None):
+    env = environ if environ is not None else os.environ
+    if env.get("LOCALAPPDATA"):
+        return Path(env["LOCALAPPDATA"])
+    return Path.home() / ".local" / "share" if os.name != "nt" else Path.home()
+
+def extracted_clamav_dir(environ=None):
+    """Stable per-user home of the extracted bundled ClamAV copy."""
+    return (_local_appdata(environ) / "PC-Junk-Cleaner-Antivirus"
+            / "vendor" / "clamav")
+
+def bundled_clamav_source_dirs(environ=None, meipass=None):
+    """Where the shipped vendor tree may live, most-trusted first:
+    PyInstaller _MEIPASS, next to the exe (onedir), next to the source
+    (dev runs). The extracted copy is handled separately."""
+    dirs = []
+    mp = meipass if meipass is not None else getattr(sys, "_MEIPASS", None)
+    if mp:
+        dirs.append(Path(mp) / "vendor" / "clamav")
+    try:
+        dirs.append(Path(sys.executable).resolve().parent / "vendor" / "clamav")
+    except Exception:
+        pass
+    dirs.append(Path(__file__).resolve().parent / "vendor" / "clamav")
+    seen, out = set(), []
+    for d in dirs:
+        k = str(d).lower()
+        if k not in seen:
+            seen.add(k); out.append(d)
+    return out
+
+def _dir_has_clamav_tools(d):
+    d = Path(d)
+    return any((d / f"{n}{ext}").is_file()
+               for n in ("freshclam", "clamscan") for ext in (".exe", ""))
+
+def bundled_clamav_dirs(environ=None, meipass=None, extracted_dir=None):
+    """All bundled locations in detection order: extracted stable copy
+    first, then the shipped vendor tree(s). All before system dirs."""
+    ext = Path(extracted_dir) if extracted_dir else extracted_clamav_dir(environ)
+    return [ext] + bundled_clamav_source_dirs(environ, meipass)
+
+def _bundled_fingerprint(source):
+    """Cheap identity of a vendor tree: tool/DLL names+sizes and any
+    VERSION file. Detects a newer bundled ClamAV after an app update
+    so the extracted copy is refreshed instead of going stale."""
+    source = Path(source)
+    parts = []
+    for f in sorted(source.rglob("*")):
+        if f.is_file() and f.suffix.lower() in (".exe", ".dll"):
+            parts.append(f"{f.relative_to(source)}:{f.stat().st_size}")
+    for name in ("VERSION", "clamav-version.txt", "version.txt"):
+        vf = source / name
+        if vf.is_file():
+            parts.append(f"{name}={vf.read_text(errors='replace').strip()}")
+    return hashlib.sha256("\n".join(parts).encode()).hexdigest()
+
+def ensure_bundled_clamav(source=None, dest=None, environ=None, meipass=None):
+    """First-run extraction of bundled ClamAV to its stable per-user
+    folder. Idempotent: a current extracted copy is left untouched.
+    Copies the whole vendor tree (binaries, DLLs, certs and the GPL
+    license texts) via a temp sibling + rename, so an interrupted
+    extraction never leaves a half-copied tree in place. Returns a
+    status dict; never raises for a missing bundle (dev/system-only
+    builds simply report 'not-bundled')."""
+    dest = Path(dest) if dest else extracted_clamav_dir(environ)
+    if source is None:
+        source = next((d for d in bundled_clamav_source_dirs(environ, meipass)
+                       if _dir_has_clamav_tools(d)), None)
+    else:
+        source = Path(source)
+    if source is None or not _dir_has_clamav_tools(source):
+        if _dir_has_clamav_tools(dest):
+            return {"status": "already-extracted", "path": str(dest),
+                    "source": None}
+        return {"status": "not-bundled", "path": None, "source": None}
+    try:
+        fingerprint = _bundled_fingerprint(source)
+        marker = dest / ".bundled-clamav.json"
+        if _dir_has_clamav_tools(dest) and marker.is_file():
+            try:
+                if json.loads(marker.read_text()).get("fingerprint") == fingerprint:
+                    return {"status": "already-extracted", "path": str(dest),
+                            "source": str(source)}
+            except Exception:
+                pass  # unreadable marker -> re-extract below
+        if dest.resolve() == source.resolve():
+            return {"status": "already-extracted", "path": str(dest),
+                    "source": str(source)}
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        tmp = dest.parent / f".clamav-extract-{uuid.uuid4().hex}"
+        try:
+            # Signature databases are not copied: FreshClam downloads a
+            # current DB on first run (a bundled DB would be stale).
+            shutil.copytree(source, tmp, symlinks=False,
+                            ignore=shutil.ignore_patterns("*.cvd", "*.cld"))
+            (tmp / ".bundled-clamav.json").write_text(json.dumps(
+                {"fingerprint": fingerprint, "source": str(source)}))
+            if dest.exists():
+                old = dest.parent / f".clamav-old-{uuid.uuid4().hex}"
+                dest.rename(old)
+                try:
+                    tmp.rename(dest)
+                except OSError:
+                    old.rename(dest)  # roll back, keep working copy
+                    raise
+                shutil.rmtree(old, ignore_errors=True)
+            else:
+                tmp.rename(dest)
+        finally:
+            if tmp.exists():
+                shutil.rmtree(tmp, ignore_errors=True)
+        return {"status": "extracted", "path": str(dest),
+                "source": str(source)}
+    except OSError as e:
+        # Extraction failure is not fatal if the _MEIPASS copy itself
+        # is usable this run; detection falls back to it.
+        return {"status": "extraction-error", "path": None,
+                "source": str(source), "error": str(e)}
+
+def about_text():
+    """About / licenses text shown in the GUI (GPL notices + source
+    offer for the bundled ClamAV, MIT for this app)."""
+    return (
+        f"{APP_NAME}\n"
+        "Junk-file cleaner + second-opinion virus scanner.\n"
+        "This app is free software under the MIT License "
+        "(Copyright (c) 2026 Percy Trujillo; see LICENSE).\n\n"
+        "Bundled antivirus engine: ClamAV\n"
+        "This all-in-one build includes an unmodified copy of ClamAV "
+        "(freshclam / clamscan and supporting libraries), a separate "
+        "program by Cisco Talos (Cisco Systems, Inc.) and contributors. "
+        "ClamAV is free software licensed under the GNU General Public "
+        "License, version 2 (GPLv2). The full GPLv2 text and ClamAV "
+        "copyright notices are included with the bundled copy "
+        "(vendor/clamav, e.g. COPYING) and at "
+        f"{CLAMAV_GPL_URL}.\n\n"
+        "Source code offer: the complete corresponding source code "
+        "for the bundled ClamAV is available from the official "
+        f"project at {CLAMAV_SOURCE_URL} (release downloads, "
+        f"including source: {CLAMAV_DOWNLOAD_URL}) and from "
+        f"{CLAMAV_SOURCE_REPO_URL}. ClamAV virus databases downloaded "
+        "by FreshClam are likewise GPL-licensed.\n\n"
+        "ClamAV is not rebranded or modified by this app and is run "
+        "only as a separate process; this project is not affiliated "
+        "with or endorsed by Cisco or the ClamAV project. "
+        "\"ClamAV\" is a trademark of its owner. See "
+        "THIRD_PARTY_NOTICES.md for full notices.\n\n"
+        "Honest limits: companion scanner, NOT a replacement for "
+        "Microsoft Defender / Windows Security - keep Defender on. "
+        "No real-time monitoring, no telemetry, samples are never "
+        "uploaded, and malware is quarantined, never auto-deleted.")
+
 # ---------------- official FreshClam / clamscan integration ----------------
 def _clamav_candidate_dirs(environ=None):
     """Known ClamAV for Windows install locations (official installer and
@@ -218,19 +393,31 @@ def _clamav_candidate_dirs(environ=None):
             seen.add(k); out.append(d)
     return out
 
-def find_clamav_tools(which=None, candidate_dirs=None, environ=None):
-    """Locate freshclam/clamscan. Returns {'freshclam': path|None,
-    'clamscan': path|None, 'installed': bool, 'install_url': official}."""
+def find_clamav_tools(which=None, candidate_dirs=None, environ=None,
+                      bundled_dirs=None):
+    """Locate freshclam/clamscan. Bundled vendor ClamAV (extracted
+    per-user copy, then sys._MEIPASS\\vendor\\clamav) is preferred
+    BEFORE any system install, then system locations, then PATH.
+    Returns {'freshclam': path|None, 'clamscan': path|None,
+    'installed': bool, 'bundled': bool,
+    'source': 'bundled'|'system'|'path'|None, 'install_url': official}."""
     which = which or shutil.which
-    dirs = candidate_dirs if candidate_dirs is not None else _clamav_candidate_dirs(environ)
+    system_dirs = (candidate_dirs if candidate_dirs is not None
+                   else _clamav_candidate_dirs(environ))
+    bundled = (bundled_dirs if bundled_dirs is not None
+               else bundled_clamav_dirs(environ))
+    dirs = list(bundled) + list(system_dirs)
     tools = {}
+    sources = {}
     for name in ("freshclam", "clamscan"):
         found = None
         for d in dirs:
             for exe in (f"{name}.exe", name):
                 p = Path(d) / exe
                 if p.is_file():
-                    found = str(p); break
+                    found = str(p)
+                    sources[name] = ("bundled" if d in bundled else "system")
+                    break
             if found:
                 break
         if not found:
@@ -247,8 +434,11 @@ def find_clamav_tools(which=None, candidate_dirs=None, environ=None):
                     pass
                 if resolved.parent not in planted:
                     found = str(resolved)
+                    sources[name] = "path"
         tools[name] = found
     tools["installed"] = bool(tools["freshclam"] or tools["clamscan"])
+    tools["source"] = (sources.get("freshclam") or sources.get("clamscan"))
+    tools["bundled"] = tools["source"] == "bundled"
     tools["install_url"] = CLAMAV_DOWNLOAD_URL
     return tools
 
@@ -315,9 +505,11 @@ def run_freshclam(directory=None, runner=None, tools=None, timeout=1800):
         return {"status": "clamav-not-installed", "updated": [],
                 "protection_available": False,
                 "install_url": CLAMAV_DOWNLOAD_URL,
-                "guidance": ("Protection unavailable: ClamAV is not installed, "
-                             "so the virus database cannot be updated. Install "
-                             f"ClamAV for Windows from {CLAMAV_DOWNLOAD_URL} "
+                "guidance": ("Protection unavailable: no bundled or system "
+                             "ClamAV was found, so the virus database cannot "
+                             "be updated. Use the all-in-one build (bundled "
+                             "ClamAV, no install steps), or install ClamAV "
+                             f"for Windows from {CLAMAV_DOWNLOAD_URL} "
                              "(official site only), then press Update again."),
                 "db": db_status(d)}
     unsigned = unsigned_db_files(d)
@@ -512,6 +704,34 @@ def update_databases(directory=None, max_age_hours=24, opener=None, force=False,
     status = "updated" if updated else ("offline-kept-existing" if age is not None else "failed-no-db")
     return {"status": status, "age_hours": None if age is None else round(age, 1),
             "updated": updated, "errors": errors}
+
+
+def first_run_setup(directory=None, force=False, runner=None, environ=None,
+                    bundled_source=None, extracted_dir=None, meipass=None):
+    """All-in-one first-open sequence (GUI calls this in a thread):
+    1. extract bundled ClamAV to its stable per-user folder if needed;
+    2. resolve tools (bundled before system);
+    3. auto-download the virus database via bundled FreshClam when
+       there is no database yet (forced, bypassing the 4h throttle -
+       first run must not sit unprotected), otherwise the normal
+       stale-check update. Fail-closed throughout: no ClamAV / failed
+       download reports protection_available False, never "clean"."""
+    d = Path(directory) if directory else db_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    bundled = ensure_bundled_clamav(source=bundled_source,
+                                   dest=extracted_dir, environ=environ,
+                                   meipass=meipass)
+    ext = Path(extracted_dir) if extracted_dir else extracted_clamav_dir(environ)
+    tools = find_clamav_tools(
+        environ=environ,
+        bundled_dirs=bundled_clamav_dirs(environ, meipass, ext))
+    has_db = bool(_db_files(d))
+    update = update_databases(d, force=force or not has_db,
+                              runner=runner, tools=tools)
+    return {"bundled": bundled, "tools": tools, "update": update,
+            "first_run": not has_db,
+            "protection_available": bool(
+                update.get("protection_available"))}
 
 # ---------------- YARA-like rules ----------------
 @dataclass
@@ -769,8 +989,30 @@ def main(argv=None):
                     default="auto",
                     help="auto = clamscan if installed, else built-in scanner")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--archive-scan", metavar="PATH", help="bounded zip/tar member scan")
+    ap.add_argument("--persistence-audit", action="store_true", help="report-only startup/Run audit")
+    ap.add_argument("--duplicates", metavar="DIR", help="duplicate/large report")
+    ap.add_argument("--browser-extensions", action="store_true")
+    ap.add_argument("--registry-orphans", action="store_true", help="report-only")
+    ap.add_argument("--scheduled-task", action="store_true", help="print schtasks command (does not create)")
+    ap.add_argument("--vt-hash", metavar="SHA256", help="opt-in VirusTotal hash lookup (own API key)")
     args = ap.parse_args(argv)
     out = {"tools": find_clamav_tools(), "db": db_status()}
+    import extras as _extras
+    if args.archive_scan:
+        out["archive"] = _extras.scan_archive(args.archive_scan, db=load_databases())
+    if args.persistence_audit:
+        out["persistence"] = _extras.persistence_audit()
+    if args.duplicates:
+        out["duplicates"] = _extras.duplicate_large_report(args.duplicates)
+    if args.browser_extensions:
+        out["browser_extensions"] = _extras.browser_extensions()
+    if args.registry_orphans:
+        out["registry_orphans"] = _extras.registry_orphans()
+    if args.scheduled_task:
+        out["scheduled_task_command"] = _extras.scheduled_task_command(sys.executable)
+    if args.vt_hash:
+        out["virustotal"] = _extras.virustotal_hash_lookup(args.vt_hash)
     if args.update or args.scan:
         out["update"] = update_databases(force=args.update)
         out["db"] = db_status()

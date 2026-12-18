@@ -37,9 +37,9 @@ RELEASE = {
     "body": "notes",
     "assets": [
         {"name": updater.ASSET_NAME,
-         "browser_download_url": "https://example.test/app.exe"},
+         "browser_download_url": "https://github.com/example/releases/app.exe"},
         {"name": updater.CHECKSUM_ASSET,
-         "browser_download_url": "https://example.test/SHA256SUMS.txt"},
+         "browser_download_url": "https://github.com/example/releases/SHA256SUMS.txt"},
     ],
 }
 
@@ -76,8 +76,8 @@ class TestUpdater(unittest.TestCase):
 
     def _download(self, exe_bytes, sums, sig_stdout):
         info = updater.UpdateInfo(
-            "0.2.0", "https://example.test/app.exe",
-            "https://example.test/SHA256SUMS.txt")
+            "0.2.0", "https://github.com/example/releases/app.exe",
+            "https://github.com/example/releases/SHA256SUMS.txt")
         opener = fake_opener({"app.exe": exe_bytes,
                               "SHA256SUMS.txt": sums})
 
@@ -108,7 +108,7 @@ class TestUpdater(unittest.TestCase):
     def test_wrong_publisher_refused(self):
         exe = b"MZ-wrong-signer"
         sums = f"{hashlib.sha256(exe).hexdigest()}  {updater.ASSET_NAME}\n"
-        with patch.object(updater, "EXPECTED_PUBLISHER", "Percy Trujillo"):
+        with patch.object(updater, "EXPECTED_PUBLISHER_SUBJECT", "CN=Percy Trujillo"):
             self.assertIsNone(
                 self._download(exe, sums, "Valid\nCN=Someone Else\n"))
 

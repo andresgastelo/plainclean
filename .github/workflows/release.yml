@@ -29,7 +29,7 @@ jobs:
       - name: Build exe (PyInstaller)
         run: |
           python -m pip install --upgrade pip pyinstaller
-          pyinstaller --onefile --windowed --name PC-Junk-Cleaner-Antivirus gui.py
+          pyinstaller --onefile --windowed --noupx --name PC-Junk-Cleaner-Antivirus gui.py
 
       - name: Azure login (OIDC)
         if: vars.SIGNING_ACCOUNT != ''
@@ -60,6 +60,7 @@ jobs:
           $sig = Get-AuthenticodeSignature dist\PC-Junk-Cleaner-Antivirus.exe
           $sig | Format-List Status, SignerCertificate
           if ($sig.Status -ne 'Valid') { throw "Signature not Valid: $($sig.Status)" }
+          if (-not $sig.TimeStamperCertificate) { throw 'Missing RFC3161 timestamp countersignature' }
 
       - name: SHA256 checksums
         shell: pwsh
