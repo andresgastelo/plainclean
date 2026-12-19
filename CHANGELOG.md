@@ -9,6 +9,27 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-18
+
+### Added
+
+- **Scrollers everywhere they were missing.** The Clean tab and the
+  Protect tab now each scroll as a whole page with a visible
+  scrollbar on the right, so no tickbox, setting, or button is ever
+  hidden below the window edge and the app never has to be resized
+  to reach one. The junk list and the safety checklist keep their
+  own nested scrollers, the "Check before cleaning" (Clean now)
+  confirmation list scrolls with its acknowledgement tickbox and
+  Keep them / Yes, clean now buttons fixed below it, and text
+  dialogs gained visible scrollbars too. The mouse wheel scrolls
+  whichever scrollable area is under the pointer (nested lists win
+  over the page).
+
+### Fixed
+
+- `APP_VERSION` in `updater.py` now matches the released version
+  (it still said 0.1.0 in the v0.2.0 build).
+
 ## [0.2.0] - 2026-12-17
 
 First public GitHub Release. UNSIGNED build (no paid certificate;

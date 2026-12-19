@@ -82,7 +82,7 @@ class TestUpdateTransparency(unittest.TestCase):
             st = updater.update_status(opener=opener)
         self.assertEqual(st["state"], "update_available")
         self.assertEqual(st["installed_version"], updater.APP_VERSION)
-        self.assertEqual(st["latest_version"], "0.2.0")
+        self.assertEqual(st["latest_version"], "9.9.9")
         self.assertIn("Installed version:", updater.update_status_text(st))
         old = dict(RELEASE, tag_name="v0.1.0")
         with patch.object(updater, "GITHUB_OWNER", "someone"):

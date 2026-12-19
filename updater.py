@@ -32,7 +32,7 @@ import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
-APP_VERSION = "0.1.0"
+APP_VERSION = "0.2.1"
 GITHUB_OWNER = "andresgastelo"
 GITHUB_REPO = "plainclean"
 EXPECTED_PUBLISHER_SUBJECT = ""  # set to SignPath Foundation subject after OSS approval; empty = Stage 1 unsigned

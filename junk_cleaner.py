@@ -777,10 +777,80 @@ def run_gui():
     status.pack(pady=(2, 8))
     notebook = ttk.Notebook(root)
     notebook.pack(fill="both", expand=True, padx=12, pady=4)
-    clean_tab = tk.Frame(notebook, bg=GUI_COLORS["background"])
-    protect_tab = tk.Frame(notebook, bg=GUI_COLORS["background"])
-    for tab, (name, _desc) in zip((clean_tab, protect_tab), GUI_SECTIONS):
+
+    # --- Scrollable pages -------------------------------------------------
+    # Every long page gets its own visible vertical scroller, so no
+    # setting is ever hidden below the window edge and the user never
+    # has to resize the app to reach a tickbox or button. Clean and
+    # Protect each scroll as a whole page; the junk list, hardening
+    # checklist, and Clean-now confirmation keep their own nested
+    # scrollers too. One mouse-wheel dispatcher scrolls the innermost
+    # scrollable area under the pointer (nested lists win over the page).
+    def _mousewheel_scroll(event):
+        widget = root.winfo_containing(event.x_root, event.y_root)
+        while widget is not None:
+            canvas = getattr(widget, "_plainclean_scroll_canvas", None)
+            if canvas is not None:
+                if getattr(event, "delta", 0):
+                    step = -1 if event.delta > 0 else 1
+                elif getattr(event, "num", None) == 4:
+                    step = -1
+                elif getattr(event, "num", None) == 5:
+                    step = 1
+                else:
+                    return
+                canvas.yview_scroll(step, "units")
+                return "break"
+            widget = getattr(widget, "master", None)
+    root.bind_all("<MouseWheel>", _mousewheel_scroll)
+    root.bind_all("<Button-4>", _mousewheel_scroll)
+    root.bind_all("<Button-5>", _mousewheel_scroll)
+
+    def make_scrollable(parent, height=None):
+        """(inner_frame, canvas, scrollbar) filling parent.
+
+        Pack/grid children into inner_frame. The scrollbar is always
+        visible on the right; the inner frame tracks the canvas width
+        so text wrapping follows window resizes.
+        """
+        outer = tk.Frame(parent, bg=GUI_COLORS["background"])
+        outer.pack(fill="both", expand=True)
+        outer.rowconfigure(0, weight=1)
+        outer.columnconfigure(0, weight=1)
+        canvas = tk.Canvas(outer, height=height or 1,
+                           highlightthickness=0,
+                           bg=GUI_COLORS["background"])
+        scrollbar = ttk.Scrollbar(outer, orient="vertical",
+                                  command=canvas.yview)
+        hscrollbar = ttk.Scrollbar(outer, orient="horizontal",
+                                   command=canvas.xview)
+        canvas.configure(yscrollcommand=scrollbar.set,
+                         xscrollcommand=hscrollbar.set)
+        canvas.grid(row=0, column=0, sticky="nsew")
+        scrollbar.grid(row=0, column=1, sticky="ns")
+        hscrollbar.grid(row=1, column=0, sticky="ew")
+        inner = tk.Frame(canvas, bg=GUI_COLORS["background"])
+        window = canvas.create_window((0, 0), window=inner, anchor="nw")
+        def _fit(_event=None):
+            # Inner is at least as wide as the canvas (text wraps to
+            # the window) and wider when content needs it (then the
+            # horizontal scroller reaches the rest - nothing clipped).
+            width = max(canvas.winfo_width(), inner.winfo_reqwidth())
+            canvas.itemconfigure(window, width=width)
+            canvas.configure(scrollregion=canvas.bbox("all"))
+        inner.bind("<Configure>", _fit)
+        canvas.bind("<Configure>", _fit)
+        canvas._plainclean_scroll_canvas = canvas
+        inner._plainclean_scroll_canvas = canvas
+        return inner, canvas, scrollbar
+
+    clean_page = tk.Frame(notebook, bg=GUI_COLORS["background"])
+    protect_page = tk.Frame(notebook, bg=GUI_COLORS["background"])
+    for tab, (name, _desc) in zip((clean_page, protect_page), GUI_SECTIONS):
         notebook.add(tab, text=name)
+    clean_tab, clean_canvas, clean_scrollbar = make_scrollable(clean_page)
+    protect_tab, protect_canvas, protect_scrollbar = make_scrollable(
+        protect_page)
     tk.Label(clean_tab, font=("Segoe UI", 12), wraplength=800,
              justify="left", bg=GUI_COLORS["background"],
              fg=GUI_COLORS["text"],
@@ -849,8 +919,8 @@ def run_gui():
         scrollregion=rows_canvas.bbox("all")))
     rows_canvas.bind("<Configure>", lambda e: rows_canvas.itemconfigure(
         rows_window, width=e.width))
-    rows_canvas.bind_all("<MouseWheel>", lambda e: rows_canvas.yview_scroll(
-        -1 if e.delta > 0 else 1, "units"))
+    rows_canvas._plainclean_scroll_canvas = rows_canvas
+    rows_frame._plainclean_scroll_canvas = rows_canvas
     tick_vars, row_labels = {}, {}
     for cat in cats:
         label, help_text = plain_category_label(cat)
@@ -1197,8 +1267,15 @@ def run_gui():
     def _ms_confirm(title, text, yes_text, on_yes):
         dlg = tk.Toplevel(root); dlg.title(title); dlg.transient(root)
         dlg.grab_set(); dlg.geometry("620x520")
-        box = tk.Text(dlg, wrap="word", font=("Segoe UI", 12))
-        box.pack(fill="both", expand=True, padx=12, pady=10)
+        box_frame = tk.Frame(dlg); box_frame.pack(
+            fill="both", expand=True, padx=12, pady=10)
+        box_scroll = ttk.Scrollbar(box_frame, orient="vertical")
+        box = tk.Text(box_frame, wrap="word", font=("Segoe UI", 12),
+                      yscrollcommand=box_scroll.set)
+        box_scroll.config(command=box.yview)
+        box_scroll.pack(side="right", fill="y")
+        box.pack(side="left", fill="both", expand=True)
+        box._plainclean_scroll_canvas = box
         box.insert("1.0", text); box.config(state="disabled")
         btns = tk.Frame(dlg); btns.pack(pady=10)
         tk.Button(btns, text="Keep them", width=16,
@@ -1363,7 +1440,13 @@ def run_gui():
     trust_frame = tk.Frame(protect_tab, bg=GUI_COLORS["background"]); trust_frame.pack(fill="x", padx=14, pady=6)
     def show_text_window(title, text, geometry="680x560"):
         win = tk.Toplevel(root); win.title(title); win.geometry(geometry)
-        txt = tk.Text(win, wrap="word"); txt.pack(fill="both", expand=True, padx=10, pady=10)
+        txt_frame = tk.Frame(win); txt_frame.pack(fill="both", expand=True, padx=10, pady=10)
+        txt_scroll = ttk.Scrollbar(txt_frame, orient="vertical")
+        txt = tk.Text(txt_frame, wrap="word", yscrollcommand=txt_scroll.set)
+        txt_scroll.config(command=txt.yview)
+        txt_scroll.pack(side="right", fill="y")
+        txt.pack(side="left", fill="both", expand=True)
+        txt._plainclean_scroll_canvas = txt
         txt.insert("1.0", text); txt.config(state="disabled")
         tk.Button(win, text="Close", command=win.destroy).pack(pady=(0, 10))
         return win
@@ -1375,7 +1458,13 @@ def run_gui():
         import trust
         win = tk.Toplevel(root); win.title(trust.ONBOARDING_TITLE)
         win.geometry("680x600"); win.transient(root); win.grab_set()
-        txt = tk.Text(win, wrap="word"); txt.pack(fill="both", expand=True, padx=10, pady=10)
+        txt_frame = tk.Frame(win); txt_frame.pack(fill="both", expand=True, padx=10, pady=10)
+        txt_scroll = ttk.Scrollbar(txt_frame, orient="vertical")
+        txt = tk.Text(txt_frame, wrap="word", yscrollcommand=txt_scroll.set)
+        txt_scroll.config(command=txt.yview)
+        txt_scroll.pack(side="right", fill="y")
+        txt.pack(side="left", fill="both", expand=True)
+        txt._plainclean_scroll_canvas = txt
         txt.insert("1.0", trust.onboarding_text()); txt.config(state="disabled")
         def understood():
             if mark_seen:
@@ -1595,7 +1684,7 @@ def run_gui():
         # Custom confirmation listing ticked categories + total; Recycle Bin
         # needs its own extra acknowledgement tickbox.
         dlg = tk.Toplevel(root); dlg.title("Check before cleaning"); dlg.transient(root)
-        dlg.grab_set(); dlg.geometry("560x420")
+        dlg.grab_set(); dlg.geometry("560x420"); dlg.minsize(440, 320)
         rp = []
         if restore_before_var.get():
             rp.append("before")
@@ -1603,9 +1692,16 @@ def run_gui():
             rp.append("after")
         rp_line = ("\n\nSafety restore point: " + " + ".join(rp) + " cleaning."
                    if rp else "\n\nSafety restore point: none.")
-        tk.Label(dlg, text=confirmation_text(cats, chosen) + rp_line, justify="left",
-                 font=("Segoe UI", 12),
-                 anchor="nw", wraplength=520).pack(fill="both", expand=True, padx=12, pady=10)
+        # Scrollable confirmation list: every ticked item stays
+        # reachable at any window size; the acknowledgement and the
+        # Keep them / Yes, clean now buttons stay fixed below it.
+        confirm_inner, confirm_canvas, confirm_scrollbar = \
+            make_scrollable(dlg)
+        tk.Label(confirm_inner,
+                 text=confirmation_text(cats, chosen) + rp_line,
+                 justify="left", font=("Segoe UI", 12),
+                 anchor="nw", wraplength=500).pack(
+                     fill="both", expand=True, padx=12, pady=10)
         ack = tk.BooleanVar(value="recycle_bin" not in chosen)
         if "recycle_bin" in chosen:
             tk.Checkbutton(dlg, variable=ack, wraplength=520, justify="left",
@@ -1927,6 +2023,8 @@ def run_gui():
         scrollregion=hardening_canvas.bbox("all")))
     hardening_canvas.bind("<Configure>", lambda e: hardening_canvas.itemconfigure(
         hardening_window, width=e.width))
+    hardening_canvas._plainclean_scroll_canvas = hardening_canvas
+    hardening_frame._plainclean_scroll_canvas = hardening_canvas
     _status_colors = {_hardening.GOOD: "#137333",
                       _hardening.NEEDS_ATTENTION: "#B3261E",
                       _hardening.CANT_CHECK: GUI_COLORS["muted"]}

@@ -4,8 +4,8 @@ VSVersionInfo(
     StringFileInfo([StringTable("040904B0", [
       StringStruct("ProductName", "PlainClean"),
       StringStruct("FileDescription", "PlainClean - PC cleaner and antivirus companion scanner"),
-      StringStruct("FileVersion", "0.2.0"),
-      StringStruct("ProductVersion", "0.2.0"),
+      StringStruct("FileVersion", "0.2.1"),
+      StringStruct("ProductVersion", "0.2.1"),
       StringStruct("CompanyName", "PlainClean open-source project"),
       StringStruct("LegalCopyright", "MIT License; bundled ClamAV GPLv2 Cisco Talos"),
       StringStruct("OriginalFilename", "PlainClean.exe"),

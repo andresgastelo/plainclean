@@ -33,7 +33,7 @@ def fake_opener(payloads):
 
 
 RELEASE = {
-    "tag_name": "v0.2.0",
+    "tag_name": "v9.9.9",
     "body": "notes",
     "assets": [
         {"name": updater.ASSET_NAME,
@@ -54,7 +54,7 @@ class TestUpdater(unittest.TestCase):
         with patch.object(updater, "GITHUB_OWNER", "someone"):
             info = updater.check_for_update(opener=opener)
         self.assertIsNotNone(info)
-        self.assertEqual(info.version, "0.2.0")
+        self.assertEqual(info.version, "9.9.9")
 
     def test_older_or_same_not_offered(self):
         old = dict(RELEASE, tag_name="v0.1.0")

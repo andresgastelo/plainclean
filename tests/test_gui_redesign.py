@@ -165,3 +165,34 @@ class TestSimpleGui(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestScrollbars(unittest.TestCase):
+    """v0.2.1: no setting hidden below the window edge."""
+
+    def test_clean_and_protect_pages_scroll(self):
+        for needle in ("def make_scrollable(parent",
+                       "clean_tab, clean_canvas, clean_scrollbar = "
+                       "make_scrollable(clean_page)",
+                       "protect_tab, protect_canvas, protect_scrollbar",
+                       "make_scrollable(\n        protect_page)",
+                       'ttk.Scrollbar(outer, orient="vertical"',
+                       'scrollbar.grid(row=0, column=1, sticky="ns")',
+                       'hscrollbar.grid(row=1, column=0, sticky="ew")'):
+            self.assertIn(needle, GUI_SRC)
+
+    def test_nested_lists_and_clean_now_confirmation_scroll(self):
+        for needle in ("rows_scroll = ttk.Scrollbar(rows_outer",
+                       "hardening_scroll = ttk.Scrollbar(hardening_outer",
+                       "confirm_inner, confirm_canvas, confirm_scrollbar",
+                       "make_scrollable(dlg)",
+                       '"Yes, clean now"'):
+            self.assertIn(needle, GUI_SRC)
+
+    def test_mousewheel_scrolls_innermost_area(self):
+        self.assertIn("def _mousewheel_scroll(event):", GUI_SRC)
+        self.assertIn('root.bind_all("<MouseWheel>", _mousewheel_scroll)',
+                      GUI_SRC)
+        self.assertIn("_plainclean_scroll_canvas", GUI_SRC)
+        # The junk list must not hijack the wheel for the whole app.
+        self.assertNotIn('rows_canvas.bind_all("<MouseWheel>"', GUI_SRC)
